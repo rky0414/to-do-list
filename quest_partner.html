@@ -1,1962 +1,2625 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Quest & Partner - 育成型ToDo & 冒険RPG</title>
-  <style>
-    :root {
-      --bg-color: #090d16;
-      --panel-bg: rgba(18, 26, 42, 0.84);
-      --panel-border: rgba(255, 255, 255, 0.16);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent: #6366f1;
-      --accent-hover: #4f46e5;
-      --gold: #f59e0b;
-      --danger: #ef4444;
-      --success: #10b981;
-    }
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Quest & Partner - 集中タイマー＆相棒育成ToDo</title>
+<style>
+:root {
+--primary: #4f46e5;
+--primary-dark: #3730a3;
+--accent: #f59e0b;
+--danger: #ef4444;
+--success: #10b981;
+--card: rgba(255, 255, 255, 0.92);
+--text: #1f2937;
+--text-sub: #4b5563;
+--partner-color: #dc2626;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+body {
+margin: 0;
+font-family: 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif;
+color: var(--text);
+padding-bottom: 84px;
+min-height: 100vh;
+background: #0f172a;
+overflow-x: hidden;
+}
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
-    }
+/* 全画面アニメーション背景キャンバス */
+#bg-canvas {
+position: fixed;
+inset: 0;
+width: 100vw;
+height: 100vh;
+z-index: -1;
+pointer-events: none;
+display: block;
+}
 
-    body {
-      background-color: var(--bg-color);
-      color: var(--text-main);
-      min-height: 100vh;
-      overflow-x: hidden;
-      position: relative;
-    }
+button {
+cursor: pointer; border: none; border-radius: 10px; font-weight: bold;
+font-family: inherit; transition: transform 0.1s, opacity 0.2s, box-shadow 0.2s;
+}
+button:active { transform: scale(0.96); }
+input, select, textarea {
+font-family: inherit; border: 2px solid #e5e7eb; border-radius: 10px;
+padding: 10px 12px; font-size: 15px; width: 100%; outline: none; background: #fff;
+}
+input:focus, select:focus { border-color: var(--primary); }
 
-    /* 背景アニメーション用フルスクリーンCanvas */
-    #bg-canvas {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: -1;
-      pointer-events: none;
-    }
+/* タイトル画面 */
+#title-screen {
+position: fixed; inset: 0;
+background: radial-gradient(circle at 30% 20%, rgba(49, 46, 129, 0.88), rgba(15, 23, 42, 0.96));
+backdrop-filter: blur(6px);
+color: #fff; z-index: 1000; display: flex; flex-direction: column;
+align-items: center; justify-content: center; padding: 20px; overflow-y: auto;
+}
+.title-logo {
+font-size: 32px; font-weight: 900; text-align: center; letter-spacing: 1px;
+text-shadow: 0 4px 18px rgba(0,0,0,0.6); margin-bottom: 6px;
+}
+.title-sub { font-size: 13px; color: #c7d2fe; margin-bottom: 20px; text-align: center; }
+.title-card {
+background: rgba(255,255,255,0.13); backdrop-filter: blur(12px);
+border: 1px solid rgba(255,255,255,0.25); border-radius: 18px;
+padding: 20px; width: 100%; max-width: 440px;
+box-shadow: 0 12px 32px rgba(0,0,0,0.4);
+}
+.account-item {
+display: flex; align-items: center; justify-content: space-between;
+background: rgba(255,255,255,0.96); color: var(--text);
+padding: 10px 12px; border-radius: 12px; margin-bottom: 8px; gap: 8px;
+}
+.btn-start-main {
+background: linear-gradient(90deg, #f59e0b, #ea580c); color: #fff;
+padding: 12px 18px; font-size: 15px; box-shadow: 0 4px 12px rgba(245,158,11,0.45);
+}
+.sound-toggle-row {
+display: flex; justify-content: center; gap: 16px; margin-top: 14px; font-size: 13px;
+}
+.sound-pill {
+background: rgba(255,255,255,0.2); color: #fff; padding: 6px 14px; border-radius: 20px;
+}
+.sound-pill.active { background: #10b981; }
 
-    /* アプリ全体コンテナ */
-    .app-container {
-      max-width: 500px;
-      margin: 0 auto;
-      padding: 16px;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
-      position: relative;
-      z-index: 1;
-    }
+/* リマインダー通知バー */
+#reminder-banner {
+background: linear-gradient(90deg, #dc2626, #ea580c); color: #fff;
+padding: 10px 14px; font-size: 13px; font-weight: bold;
+display: none; align-items: center; justify-content: space-between; gap: 10px;
+position: sticky; top: 0; z-index: 90; box-shadow: 0 3px 10px rgba(220,38,38,0.35);
+}
+#reminder-banner button {
+background: #fff; color: #dc2626; padding: 6px 12px; font-size: 12px; white-space: nowrap;
+}
 
-    /* 共通グラスモーフィズムパネル */
-    .panel {
-      background: var(--panel-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--panel-border);
-      border-radius: 22px;
-      padding: 20px;
-      margin-bottom: 16px;
-      box-shadow: 0 12px 35px rgba(0, 0, 0, 0.55);
-    }
+/* ヘッダー */
+header {
+background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px);
+padding: 12px 16px; display: flex; align-items: center;
+justify-content: space-between; box-shadow: 0 2px 10px rgba(0,0,0,0.12);
+}
+.header-user { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; }
+.coin-badge {
+background: #fef3c7; color: #b45309; padding: 5px 11px; border-radius: 20px;
+font-weight: 800; font-size: 13px; border: 1px solid #fde68a;
+}
 
-    /* ボタン共通 */
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 12px;
-      font-weight: 700;
-      padding: 10px 16px;
-      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-      font-size: 13px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-    }
-    button:active { transform: scale(0.96); }
-    button:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+/* コンテナ & カード */
+.container { max-width: 600px; margin: 0 auto; padding: 14px; }
+.card {
+background: var(--card); backdrop-filter: blur(10px);
+border-radius: 16px; padding: 16px; margin-bottom: 14px;
+box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+border: 1px solid rgba(255,255,255,0.6);
+}
+.card-title {
+font-size: 16px; font-weight: 800; margin: 0 0 12px 0;
+display: flex; align-items: center; justify-content: space-between;
+}
 
-    .btn-primary {
-      background: linear-gradient(135deg, #6366f1, #4f46e5);
-      color: white;
-      box-shadow: 0 4px 15px rgba(99, 102, 241, 0.4);
-    }
-    .btn-primary:hover:not(:disabled) { filter: brightness(1.1); transform: translateY(-1px); }
+/* 相棒ステージ（背景が透けて見えるガラス演出） */
+.partner-stage {
+background: linear-gradient(180deg, rgba(15, 23, 42, 0.35) 0%, rgba(15, 23, 42, 0.72) 100%);
+backdrop-filter: blur(4px);
+color: #fff;
+border-radius: 16px; padding: 16px; text-align: center; position: relative;
+overflow: hidden; border: 2px solid rgba(255, 255, 255, 0.35);
+box-shadow: 0 8px 24px rgba(0,0,0,0.25);
+}
+.partner-stage.active-focus {
+border-color: #fbbf24;
+box-shadow: 0 0 28px rgba(251, 191, 36, 0.75);
+animation: stagePulse 0.7s infinite alternate;
+}
+@keyframes stagePulse {
+from { box-shadow: 0 0 14px rgba(251, 191, 36, 0.45); }
+to { box-shadow: 0 0 32px rgba(251, 191, 36, 0.95); }
+}
 
-    .btn-danger {
-      background: linear-gradient(135deg, #ef4444, #dc2626);
-      color: white;
-      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35);
-    }
+.avatar-wrapper {
+width: 195px; height: 195px; margin: 4px auto; position: relative;
+display: flex; align-items: center; justify-content: center;
+}
+.avatar-wrapper.idle-bob {
+animation: idleBob 2.6s ease-in-out infinite;
+}
+@keyframes idleBob {
+0%, 100% { transform: translateY(0) scale(1); }
+50% { transform: translateY(-7px) scale(1.02); }
+}
+.avatar-wrapper.intense-dance {
+animation: intenseStep 0.38s cubic-bezier(.36,.07,.19,.97) infinite;
+}
+@keyframes intenseStep {
+0%   { transform: translate(0, 0) rotate(0deg) scale(1); }
+25%  { transform: translate(-10px, -14px) rotate(-6deg) scale(1.07); }
+50%  { transform: translate(0, 0) rotate(0deg) scale(0.97); }
+75%  { transform: translate(10px, -14px) rotate(6deg) scale(1.07); }
+100% { transform: translate(0, 0) rotate(0deg) scale(1); }
+}
+.wing-flap {
+transform-origin: center;
+animation: wingFlap 1.4s ease-in-out infinite alternate;
+}
+@keyframes wingFlap {
+0% { transform: scaleX(1) rotate(0deg); }
+100% { transform: scaleX(0.92) rotate(-3deg); }
+}
+.aura-spin {
+transform-origin: 100px 105px;
+animation: auraSpin 6s linear infinite;
+}
+@keyframes auraSpin {
+from { transform: rotate(0deg); }
+to { transform: rotate(360deg); }
+}
 
-    .btn-success {
-      background: linear-gradient(135deg, #10b981, #059669);
-      color: white;
-      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
-    }
+.fx-particle {
+position: absolute; font-size: 22px; pointer-events: none;
+animation: floatUp 0.95s ease-out forwards;
+}
+@keyframes floatUp {
+0% { opacity: 1; transform: translateY(0) scale(0.8); }
+100% { opacity: 0; transform: translateY(-50px) scale(1.35); }
+}
 
-    .btn-gold {
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: white;
-      box-shadow: 0 4px 15px rgba(245, 158, 11, 0.45);
-    }
+.speech-bubble {
+background: rgba(255, 255, 255, 0.94); color: #1f2937;
+border-radius: 14px; padding: 9px 14px; font-size: 13px;
+font-weight: bold; margin: 6px auto 12px; max-width: 92%;
+box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+}
+.exp-bar-bg {
+background: rgba(255,255,255,0.22); height: 12px; border-radius: 99px; overflow: hidden; margin: 6px 0;
+}
+.exp-bar-fill {
+background: linear-gradient(90deg, #f59e0b, #ef4444, #fbbf24);
+height: 100%; width: 0%; transition: width 0.4s ease;
+}
 
-    .btn-ghost {
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-main);
-      border: 1px solid var(--panel-border);
-    }
-    .btn-ghost:hover:not(:disabled) { background: rgba(255, 255, 255, 0.15); }
+/* アイテムボタン */
+.item-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.item-btn {
+background: rgba(255,255,255,0.95); color: #1f2937; border: 1px solid #e5e7eb;
+padding: 8px 4px; border-radius: 12px;
+font-size: 11px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+}
+.item-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-    /* 入力フォーム */
-    input, select {
-      width: 100%;
-      background: rgba(10, 15, 28, 0.75);
-      border: 1px solid var(--panel-border);
-      border-radius: 12px;
-      padding: 11px 14px;
-      color: white;
-      font-size: 14px;
-      margin-bottom: 12px;
-      transition: border-color 0.2s;
-    }
-    input:focus, select:focus {
-      outline: none;
-      border-color: var(--accent);
-    }
+/* タイマー表示 */
+.timer-box {
+background: rgba(17, 24, 39, 0.92); backdrop-filter: blur(8px);
+color: #fff; border-radius: 16px; padding: 18px;
+text-align: center; margin-bottom: 14px;
+border: 1px solid rgba(255,255,255,0.15);
+}
+.timer-digits {
+font-size: 48px; font-weight: 900; font-variant-numeric: tabular-nums;
+letter-spacing: 2px; margin: 6px 0; color: #fbbf24;
+text-shadow: 0 0 16px rgba(251, 191, 36, 0.4);
+}
+.timer-task-label { font-size: 14px; color: #d1d5db; min-height: 20px; }
 
-    /* ヘッダー */
-    header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 14px;
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(10px);
-      padding: 10px 14px;
-      border-radius: 18px;
-      border: 1px solid var(--panel-border);
-    }
-    .user-info { display: flex; align-items: center; gap: 10px; }
-    .avatar-small {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      background: linear-gradient(135deg, #1e293b, #334155);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      border: 2px solid var(--gold);
-      box-shadow: 0 0 12px rgba(245, 158, 11, 0.4);
-    }
-    .status-badge {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      background: rgba(0, 0, 0, 0.5);
-      padding: 6px 12px;
-      border-radius: 20px;
-      border: 1px solid rgba(245, 158, 11, 0.4);
-      font-weight: 800;
-      color: #fbbf24;
-      font-size: 13px;
-    }
+/* ワンタップカテゴリ */
+.quick-cats {
+display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px;
+}
+.quick-cat-btn {
+background: #eef2ff; color: #3730a3; padding: 10px 4px; font-size: 12px;
+border: 1px solid #c7d2fe; display: flex; flex-direction: column; align-items: center; gap: 3px;
+}
+.history-chips {
+display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 10px;
+}
+.history-chip {
+background: #f3f4f6; color: #374151; border: 1px solid #d1d5db;
+padding: 6px 10px; border-radius: 20px; font-size: 12px; white-space: nowrap;
+}
 
-    /* ナビゲーションタブ */
-    .nav-tabs {
-      display: flex;
-      gap: 6px;
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(10px);
-      padding: 6px;
-      border-radius: 16px;
-      margin-bottom: 14px;
-      border: 1px solid var(--panel-border);
-    }
-    .nav-tab {
-      flex: 1;
-      text-align: center;
-      padding: 10px 4px;
-      font-size: 12px;
-      font-weight: 700;
-      color: var(--text-muted);
-      border-radius: 11px;
-      cursor: pointer;
-      transition: 0.2s;
-      user-select: none;
-    }
-    .nav-tab.active {
-      background: linear-gradient(135deg, #6366f1, #4f46e5);
-      color: white;
-      box-shadow: 0 4px 12px rgba(99, 102, 241, 0.45);
-    }
+/* クエストリスト */
+.quest-item {
+display: flex; align-items: center; justify-content: space-between;
+padding: 12px; border: 1px solid #e5e7eb; border-radius: 12px; margin-bottom: 8px;
+background: #fff; gap: 8px;
+}
+.quest-item.running { border: 2px solid #f59e0b; background: #fffbeb; }
+.quest-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.sched-badge {
+display: inline-block; background: #e0e7ff; color: #3730a3;
+font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 6px; margin-right: 4px;
+}
+.reward-preview-box {
+background: #fffbeb; border: 1px dashed #f59e0b; border-radius: 10px;
+padding: 7px 10px; font-size: 11px; color: #92400e; font-weight: bold; margin-top: 6px;
+}
+.ticket-card {
+background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+border: 2px dashed #f59e0b; border-radius: 12px; padding: 10px 12px;
+display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;
+}
 
-    /* 相棒表示エリア（常に不透明・高精細SVG描画） */
-    .partner-stage {
-      text-align: center;
-      position: relative;
-      padding: 12px 0 8px 0;
-    }
-    .partner-pedestal {
-      width: 210px;
-      height: 210px;
-      margin: 0 auto 14px auto;
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 50%;
-      background: radial-gradient(circle, rgba(255,255,255,0.12) 0%, rgba(15,23,42,0.55) 70%, rgba(0,0,0,0.8) 100%);
-      border: 2px solid rgba(255, 255, 255, 0.2);
-      box-shadow: 0 0 30px rgba(99, 102, 241, 0.25), inset 0 0 20px rgba(0,0,0,0.6);
-      overflow: visible;
-    }
-    .partner-svg-box {
-      width: 190px;
-      height: 190px;
-      opacity: 1 !important; /* 透明化バグ完全防止 */
-      animation: partnerFloat 3.2s ease-in-out infinite;
-      filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.65));
-    }
-    @keyframes partnerFloat {
-      0%, 100% { transform: translateY(0px) scale(1); }
-      50% { transform: translateY(-7px) scale(1.02); }
-    }
+/* 背景・装備カード */
+.grid-2col {
+display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+}
+.select-card {
+border: 2px solid #e5e7eb; border-radius: 12px; padding: 10px;
+background: #fff; display: flex; flex-direction: column; justify-content: space-between; gap: 6px;
+}
+.select-card.active {
+border-color: #10b981; background: #ecfdf5;
+}
+.select-card.locked {
+background: #f9fafb; opacity: 0.85;
+}
 
-    .partner-title-row {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      margin-bottom: 6px;
-    }
-    .form-badge {
-      font-size: 11px;
-      font-weight: 800;
-      padding: 3px 10px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #f59e0b, #d97706);
-      color: #fff;
-      box-shadow: 0 2px 8px rgba(245, 158, 11, 0.4);
-    }
-    .exp-bar-wrap {
-      background: rgba(0, 0, 0, 0.6);
-      border-radius: 999px;
-      height: 12px;
-      width: 100%;
-      overflow: hidden;
-      border: 1px solid var(--panel-border);
-      margin-bottom: 14px;
-      padding: 1px;
-    }
-    .exp-bar-fill {
-      background: linear-gradient(90deg, #6366f1, #38bdf8, #10b981);
-      height: 100%;
-      border-radius: 999px;
-      width: 0%;
-      transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    }
+/* ナビゲーションバー */
+.bottom-nav {
+position: fixed; bottom: 0; left: 0; right: 0;
+background: rgba(255,255,255,0.95); backdrop-filter: blur(10px);
+display: grid; grid-template-columns: repeat(5, 1fr);
+border-top: 1px solid #e5e7eb; padding: 6px 0; z-index: 80;
+}
+.nav-btn {
+background: none; color: var(--text-sub); font-size: 11px;
+display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0;
+}
+.nav-btn.active { color: var(--primary); }
+.nav-icon { font-size: 20px; }
 
-    /* クエストリスト */
-    .quest-item {
-      background: rgba(15, 23, 42, 0.65);
-      border: 1px solid var(--panel-border);
-      border-radius: 14px;
-      padding: 13px 14px;
-      margin-bottom: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      transition: 0.2s;
-    }
-    .quest-item.completed {
-      opacity: 0.55;
-      border-color: rgba(16, 185, 129, 0.35);
-      background: rgba(6, 78, 59, 0.25);
-    }
-    .quest-item.completed .q-name {
-      text-decoration: line-through;
-    }
+.tab-view { display: none; }
+.tab-view.active { display: block; }
 
-    /* ショップ＆試着プレビュー */
-    .preview-banner {
-      background: rgba(15, 23, 42, 0.75);
-      border: 1px solid rgba(245, 158, 11, 0.45);
-      border-radius: 16px;
-      padding: 12px;
-      margin-bottom: 16px;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-    }
-    .preview-mini-stage {
-      width: 96px;
-      height: 96px;
-      flex-shrink: 0;
-      border-radius: 14px;
-      background: radial-gradient(circle, rgba(99,102,241,0.25), rgba(15,23,42,0.9));
-      border: 1px solid var(--panel-border);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .shop-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 14px;
-    }
-    .shop-card {
-      background: rgba(15, 23, 42, 0.68);
-      border: 1px solid var(--panel-border);
-      border-radius: 15px;
-      padding: 12px;
-      text-align: center;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: 0.2s;
-    }
-    .shop-card.previewing {
-      border-color: #fbbf24;
-      box-shadow: 0 0 15px rgba(245, 158, 11, 0.35);
-    }
+/* 棒グラフ */
+.chart-bars {
+display: flex; align-items: flex-end; justify-content: space-between;
+height: 140px; padding-top: 20px; gap: 8px; border-bottom: 2px solid #e5e7eb;
+}
+.bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+.bar-fill {
+width: 100%; max-width: 34px; background: linear-gradient(180deg, #6366f1, #4f46e5);
+border-radius: 6px 6px 0 0; min-height: 4px; transition: height 0.4s;
+}
+.bar-val { font-size: 10px; font-weight: bold; color: var(--text-sub); margin-bottom: 3px; }
+.bar-day { font-size: 11px; margin-top: 6px; color: var(--text-sub); }
 
-    /* モーダル＆トースト通知 */
-    .modal-overlay {
-      position: fixed;
-      top: 0;
-      left: 0;
-      width: 100%;
-      height: 100%;
-      background: rgba(0, 0, 0, 0.75);
-      backdrop-filter: blur(6px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      z-index: 100;
-      opacity: 0;
-      pointer-events: none;
-      transition: 0.25s;
-      padding: 16px;
-    }
-    .modal-overlay.active {
-      opacity: 1;
-      pointer-events: auto;
-    }
-    .modal-box {
-      background: #162033;
-      border: 1px solid var(--panel-border);
-      border-radius: 22px;
-      padding: 24px;
-      width: 100%;
-      max-width: 400px;
-      text-align: center;
-      box-shadow: 0 24px 48px rgba(0, 0, 0, 0.75);
-      transform: translateY(10px);
-      transition: 0.25s;
-    }
-    .modal-overlay.active .modal-box {
-      transform: translateY(0);
-    }
+/* モーダル */
+.modal-backdrop {
+position: fixed; inset: 0; background: rgba(0,0,0,0.6); z-index: 1100;
+display: none; align-items: center; justify-content: center; padding: 16px;
+}
+.modal-backdrop.open { display: flex; }
+.modal-box {
+background: #fff; border-radius: 18px; padding: 20px; width: 100%;
+max-width: 440px; max-height: 88vh; overflow-y: auto;
+}
 
-    /* カスタムメッセージトースト（alert代替） */
-    #toast-container {
-      position: fixed;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 200;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      width: 90%;
-      max-width: 420px;
-      pointer-events: none;
-    }
-    .toast-msg {
-      background: rgba(15, 23, 42, 0.95);
-      border: 1px solid var(--gold);
-      color: #fff;
-      padding: 12px 16px;
-      border-radius: 14px;
-      font-size: 13px;
-      font-weight: 700;
-      text-align: center;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.6);
-      animation: toastIn 0.3s ease;
-    }
-    @keyframes toastIn {
-      from { opacity: 0; transform: translateY(15px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
-    .hidden { display: none !important; }
-  </style>
+/* トースト */
+#toast {
+position: fixed; top: 64px; left: 50%; transform: translateX(-50%);
+background: #111827; color: #fff; padding: 10px 18px; border-radius: 99px;
+font-size: 13px; font-weight: bold; z-index: 1200; opacity: 0; pointer-events: none;
+transition: opacity 0.25s; box-shadow: 0 4px 14px rgba(0,0,0,0.3); white-space: nowrap;
+}
+#toast.show { opacity: 1; }
+</style>
 </head>
 <body>
 
-  <!-- リアルタイムアニメーション背景Canvas -->
-  <canvas id="bg-canvas"></canvas>
-
-  <!-- トースト通知エリア -->
-  <div id="toast-container"></div>
-
-  <div class="app-container">
-
-    <!-- ================= アカウント選択＆新規作成画面 ================= -->
-    <div id="screen-auth" class="panel">
-      <div style="text-align:center; margin-bottom:18px;">
-        <div style="font-size:38px; margin-bottom:4px;">⚔️✨</div>
-        <h1 style="font-size:24px; font-weight:800; letter-spacing:0.5px;">Quest &amp; Partner</h1>
-        <p style="color:var(--text-muted); font-size:13px; margin-top:4px;">日々のクエストを達成して、相棒と共に進化しよう！</p>
-      </div>
-
-      <div id="account-list-container" style="margin-bottom:18px;"></div>
-
-      <div style="background:rgba(10, 15, 28, 0.55); padding:16px; border-radius:16px; border:1px solid var(--panel-border);">
-        <h3 style="font-size:15px; margin-bottom:12px; color:#e2e8f0;">👤 新規プレイヤー作成</h3>
-        <input type="text" id="new-user-name" placeholder="プレイヤー名を入力 (例: りく、なおき、さく)">
-
-        <label style="display:block; font-size:12px; color:var(--text-muted); margin-bottom:4px;">育成する相棒ルートを選択</label>
-        <select id="new-user-route" onchange="toggleCustomRouteInput()">
-          <option value="dragon">🐉 ドラゴンルート（炎の竜 → 創世の神龍王）</option>
-          <option value="spirit">🐱 もふもふ精霊ルート（子ネコ精霊 → 銀河の守護神獣）</option>
-          <option value="robot">🤖 メカロボルート（ミニロボ → 超次元コスモ機神）</option>
-          <option value="custom">✨ オリジナル相棒ルート（好きな名前・カラーで育成）</option>
-        </select>
-
-        <div id="custom-route-fields" class="hidden" style="background:rgba(99,102,241,0.12); padding:10px; border-radius:12px; margin-bottom:12px; border:1px solid rgba(99,102,241,0.3);">
-          <input type="text" id="custom-partner-name" placeholder="オリジナル相棒の名前 (例: ルナ、レオ)" style="margin-bottom:8px;">
-          <div style="display:flex; align-items:center; justify-content:space-between; font-size:12px;">
-            <span>テーマカラー選択：</span>
-            <input type="color" id="custom-partner-color" value="#38bdf8" style="width:60px; height:32px; padding:2px; margin:0; cursor:pointer;">
-          </div>
-        </div>
-
-        <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:14px; cursor:pointer;">
-          <input type="checkbox" id="new-user-notif" checked style="width:17px; height:17px; margin:0;">
-          <span>🔔 リマインド通知を受け取る</span>
-        </label>
-
-        <button class="btn-primary" style="width:100%; padding:12px; font-size:15px;" onclick="createAccount()">冒険をはじめる！</button>
-      </div>
-    </div>
-
-    <!-- ================= メインゲーム画面 ================= -->
-    <div id="screen-main" class="hidden">
-      <header>
-        <div class="user-info">
-          <div class="avatar-small" id="header-avatar">🐉</div>
-          <div>
-            <div id="header-username" style="font-weight:800; font-size:15px;">プレイヤー</div>
-            <div style="font-size:11px; color:var(--text-muted);" id="header-route-name">ドラゴンルート</div>
-          </div>
-        </div>
-        <div style="display:flex; gap:8px; align-items:center;">
-          <div class="status-badge">🪙 <span id="header-coins">0</span></div>
-          <button class="btn-ghost" style="padding:7px 10px; font-size:12px;" onclick="openSettings()">⚙️ 設定</button>
-        </div>
-      </header>
-
-      <!-- タブメニュー -->
-      <div class="nav-tabs">
-        <div class="nav-tab active" data-tab="home" onclick="switchTab('home')">🏠 相棒</div>
-        <div class="nav-tab" data-tab="quest" onclick="switchTab('quest')">📜 クエスト</div>
-        <div class="nav-tab" data-tab="shop" onclick="switchTab('shop')">🛒 ショップ</div>
-        <div class="nav-tab" data-tab="friend" onclick="switchTab('friend')">👥 フレンド</div>
-      </div>
-
-      <!-- 1. ホームタブ（相棒・進化・集中タイマー） -->
-      <div id="tab-home" class="panel">
-        <div class="partner-stage">
-          <div class="partner-pedestal">
-            <div id="partner-svg-container" class="partner-svg-box"></div>
-          </div>
-
-          <div class="partner-title-row">
-            <span id="partner-display-name" style="font-size:19px; font-weight:800;">ベビードラゴン</span>
-            <span class="form-badge" id="partner-form-badge">第1形態</span>
-          </div>
-
-          <div style="font-size:13px; color:#fbbf24; font-weight:800; margin-bottom:8px;">
-            Lv.<span id="partner-lvl">1</span> &nbsp;|&nbsp; EXP: <span id="partner-exp">0</span> / <span id="partner-next-exp">100</span>
-            <span id="next-evo-hint" style="display:block; font-size:11px; color:var(--text-muted); font-weight:normal; margin-top:2px;">次の形態進化まであと Lv.4</span>
-          </div>
-
-          <div class="exp-bar-wrap">
-            <div class="exp-bar-fill" id="partner-exp-bar"></div>
-          </div>
-        </div>
-
-        <!-- ポモドーロ集中タイマー -->
-        <div style="background:rgba(10, 15, 28, 0.6); padding:14px; border-radius:16px; border:1px solid var(--panel-border);">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span style="font-size:13px; font-weight:700; color:var(--gold);">⚔️ 集中タイマー (ポモドーロ)</span>
-            <span style="font-size:11px; color:var(--text-muted);">完走で 🪙+50 / EXP+60</span>
-          </div>
-          <div id="timer-display" style="font-size:32px; font-weight:800; text-align:center; margin:6px 0 12px 0; font-family:monospace; letter-spacing:2px;">25:00</div>
-          <div style="display:flex; gap:8px;">
-            <button class="btn-primary" id="btn-timer-start" style="flex:1;" onclick="toggleTimer()">▶️ 集中スタート</button>
-            <button class="btn-ghost" style="flex:1;" onclick="resetTimer()">🔄 リセット</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- 2. クエストタブ（個別達成型・一括完了なし） -->
-      <div id="tab-quest" class="panel hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-          <h3 style="font-size:16px;">📜 クエスト一覧</h3>
-          <button class="btn-primary" style="font-size:12px; padding:7px 12px;" onclick="openAddQuestModal()">＋ 新規クエスト</button>
-        </div>
-        <p style="font-size:11px; color:var(--text-muted); margin-bottom:12px;">※1つひとつのクエストを個別に達成して報酬を獲得しましょう。</p>
-        <div id="quest-list-container"></div>
-      </div>
-
-      <!-- 3. ショップ＆アイテム装着プレビュータブ -->
-      <div id="tab-shop" class="panel hidden">
-        <h3 style="font-size:16px; margin-bottom:10px;">🎨 背景テーマショップ</h3>
-        <div class="shop-grid" id="bg-shop-grid"></div>
-
-        <h3 style="font-size:16px; margin:18px 0 8px 0;">👑 装備＆試着プレビュー</h3>
-        <!-- リアルタイム装着プレビューボックス -->
-        <div class="preview-banner">
-          <div class="preview-mini-stage">
-            <div id="shop-preview-svg" style="width:88px; height:88px;"></div>
-          </div>
-          <div style="flex:1; text-align:left;">
-            <div style="font-size:12px; color:#fbbf24; font-weight:800; margin-bottom:3px;">👀 装着リアルタイムプレビュー</div>
-            <div id="preview-item-label" style="font-size:13px; font-weight:700; margin-bottom:4px;">現在の装備状態</div>
-            <div style="font-size:11px; color:var(--text-muted); line-height:1.4;">「試着プレビュー」を押すと購入前でも相棒に装着した見た目を確認できます。</div>
-          </div>
-        </div>
-
-        <div class="shop-grid" id="item-shop-grid"></div>
-      </div>
-
-      <!-- 4. フレンドタブ（初期状態0人・追加した相手とのみ接続） -->
-      <div id="tab-friend" class="panel hidden">
-        <h3 style="font-size:16px; margin-bottom:10px;">👥 フレンド＆ランキング</h3>
-
-        <div style="background:rgba(10, 15, 28, 0.6); padding:12px; border-radius:14px; border:1px solid var(--panel-border); margin-bottom:12px;">
-          <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">あなたのフレンドID（友達に教えてつながろう）</div>
-          <div style="display:flex; gap:8px;">
-            <input type="text" id="my-friend-id" readonly style="margin:0; font-family:monospace; font-weight:bold; color:#38bdf8; background:rgba(0,0,0,0.5);">
-            <button class="btn-primary" style="flex-shrink:0;" onclick="copyMyId()">📋 コピー</button>
-          </div>
-        </div>
-
-        <div style="display:flex; gap:8px; margin-bottom:14px;">
-          <input type="text" id="friend-input-id" placeholder="相手のフレンドIDを入力 (例: FC-123456)" style="margin:0;">
-          <button class="btn-success" style="flex-shrink:0;" onclick="addFriend()">＋ 追加</button>
-        </div>
-
-        <div id="friend-list-container"></div>
-      </div>
-    </div>
-
-    <!-- ================= 設定モーダル ================= -->
-    <div id="modal-settings" class="modal-overlay">
-      <div class="modal-box">
-        <h3 style="margin-bottom:16px; font-size:18px;">⚙️ システム設定</h3>
-        <button class="btn-primary" style="width:100%; margin-bottom:10px;" onclick="requestBrowserNotification()">🔔 ブラウザ通知を許可する</button>
-        <button class="btn-ghost" style="width:100%; margin-bottom:10px;" onclick="switchAccountSelect()">🔄 アカウント切り替え・新規作成</button>
-        <button class="btn-danger" style="width:100%; margin-bottom:14px;" onclick="openDeleteConfirmModal()">🗑️ このアカウントを削除する</button>
-        <button class="btn-ghost" style="width:100%;" onclick="closeSettings()">閉じる</button>
-      </div>
-    </div>
-
-    <!-- ================= アカウント削除確認モーダル ================= -->
-    <div id="modal-delete-confirm" class="modal-overlay">
-      <div class="modal-box" style="border-color:var(--danger);">
-        <h3 style="color:var(--danger); margin-bottom:10px;">⚠️ アカウント削除の確認</h3>
-        <p id="delete-target-msg" style="font-size:13px; color:var(--text-muted); margin-bottom:18px; line-height:1.5;">このアカウントのデータ（レベル・コイン・装備・クエスト）を完全に削除しますか？この操作は取り消せません。</p>
-        <div style="display:flex; gap:10px;">
-          <button class="btn-danger" style="flex:1;" onclick="executeDeleteAccount()">完全に削除する</button>
-          <button class="btn-ghost" style="flex:1;" onclick="closeDeleteConfirmModal()">キャンセル</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================= クエスト追加モーダル ================= -->
-    <div id="modal-add-quest" class="modal-overlay">
-      <div class="modal-box">
-        <h3 style="margin-bottom:14px;">📜 新規クエスト追加</h3>
-        <input type="text" id="q-title" placeholder="クエスト内容 (例: 英単語を20個覚える)">
-        <select id="q-diff">
-          <option value="easy">⭐ かんたん (🪙+15 / EXP+25)</option>
-          <option value="normal" selected>⭐⭐ ふつう (🪙+30 / EXP+50)</option>
-          <option value="hard">⭐⭐⭐ むずかしい (🪙+55 / EXP+90)</option>
-        </select>
-        <div style="display:flex; gap:10px; margin-top:8px;">
-          <button class="btn-primary" style="flex:1;" onclick="createNewQuest()">追加する</button>
-          <button class="btn-ghost" style="flex:1;" onclick="closeAddQuestModal()">キャンセル</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- ================= 進化祝福モーダル ================= -->
-    <div id="modal-evolution" class="modal-overlay">
-      <div class="modal-box" style="background:radial-gradient(circle at top, #312e81 0%, #0f172a 100%); border:2px solid #fbbf24;">
-        <div style="font-size:36px; margin-bottom:6px;">🌟🎉🌟</div>
-        <h2 style="color:#fbbf24; margin-bottom:8px; font-size:22px;">劇的進化！！</h2>
-        <div id="evo-preview-svg" style="width:150px; height:150px; margin:0 auto 10px auto;"></div>
-        <p id="evolution-msg" style="margin-bottom:16px; font-size:14px; line-height:1.5; font-weight:bold;"></p>
-        <button class="btn-gold" style="width:100%; padding:12px;" onclick="closeEvolutionModal()">新たな力で冒険を続ける！</button>
-      </div>
-    </div>
-
-  </div>
-
-  <script>
-    /* ==========================================================================
-       1. データ定義・状態管理
-    ========================================================================== */
-    let accounts = JSON.parse(localStorage.getItem('qp_accounts_v2') || '{}');
-    let currentUserId = localStorage.getItem('qp_current_user_v2') || null;
-    let pendingDeleteUserId = null;
-    let previewingItemKey = null;
-
-    // 背景テーマ定義
-    const bgThemes = {
-      stream: { name: "🌿 苔むす神秘の渓流", price: 0 },
-      skyline: { name: "🏯 黄金の天空城", price: 0 },
-      ocean: { name: "🌊 深海の光芒", price: 0 },
-      sakura: { name: "🌸 満開の桜並木", price: 0 },
-      galaxy: { name: "🌌 銀河ネビュラ空間", price: 300 },
-      dragon_temple: { name: "🐉 紅蓮の龍神殿", price: 500 }
-    };
-
-    // 装備アイテム定義
-    const shopItems = {
-      crown: { name: "👑 覇王の黄金クラウン", price: 180, icon: "👑" },
-      glasses: { name: "🕶️ 伝説のグラサン", price: 150, icon: "🕶️" },
-      wings: { name: "👼 天使の聖なる翼", price: 350, icon: "👼" },
-      aura: { name: "🔥 覚醒の超オーラ", price: 450, icon: "🔥" },
-      sword: { name: "⚔️ 竜殺しの大剣", price: 400, icon: "⚔️" }
-    };
-
-    // 各ルートの形態名定義
-    const routeFormNames = {
-      dragon: ["タマゴのベビードラゴン", "ブレイズドレイク", "スカイワイバーン", "創世の神龍王"],
-      spirit: ["ひだまり子ネコ精霊", "スターキャット", "九尾の月光精霊", "銀河の守護神獣"],
-      robot: ["おそうじミニロボ", "ジェットサイバー", "アルティメットナイト", "超次元コスモ機神"],
-      custom: ["ビギナーパートナー", "ブレイブパートナー", "マスターパートナー", "レジェンド神話形態"]
-    };
-
-    let timerInterval = null;
-    let timeLeft = 25 * 60;
-    let timerRunning = false;
-
-    window.onload = () => {
-      initCanvasBg();
-      renderAuthScreen();
-      if (currentUserId && accounts[currentUserId]) {
-        loginAccount(currentUserId);
-      }
-    };
-
-    function saveAllAccounts() {
-      localStorage.setItem('qp_accounts_v2', JSON.stringify(accounts));
-    }
-
-    function getCurrentUser() {
-      return accounts[currentUserId];
-    }
-
-    function showToast(msg) {
-      const container = document.getElementById('toast-container');
-      const el = document.createElement('div');
-      el.className = 'toast-msg';
-      el.innerText = msg;
-      container.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = '0';
-        el.style.transform = 'translateY(10px)';
-        el.style.transition = '0.3s';
-        setTimeout(() => el.remove(), 300);
-      }, 2800);
-    }
-
-    /* ==========================================================================
-       2. アカウント作成・ログイン・削除（モーダル確認）
-    ========================================================================== */
-    function toggleCustomRouteInput() {
-      const route = document.getElementById('new-user-route').value;
-      const box = document.getElementById('custom-route-fields');
-      if (route === 'custom') box.classList.remove('hidden');
-      else box.classList.add('hidden');
-    }
-
-    function renderAuthScreen() {
-      const container = document.getElementById('account-list-container');
-      const ids = Object.keys(accounts);
-      if (ids.length === 0) {
-        container.innerHTML = '<div style="text-align:center; padding:12px; color:var(--text-muted); font-size:13px; background:rgba(0,0,0,0.25); border-radius:12px;">保存されたプレイヤーデータはありません</div>';
-        return;
-      }
-
-      let html = '<h3 style="font-size:14px; margin-bottom:8px; color:#cbd5e1;">📁 冒険を再開するプレイヤーを選択</h3>';
-      ids.forEach(id => {
-        const acc = accounts[id];
-        const icon = acc.route === 'dragon' ? '🐉' : (acc.route === 'spirit' ? '🐱' : (acc.route === 'robot' ? '🤖' : '✨'));
-        html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(10,15,28,0.65); padding:10px 14px; border-radius:14px; margin-bottom:8px; border:1px solid var(--panel-border);">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span style="font-size:22px;">${icon}</span>
-              <div>
-                <div style="font-weight:800; font-size:14px;">${escapeHtml(acc.name)}</div>
-                <div style="font-size:11px; color:var(--gold);">Lv.${acc.level} &nbsp;|&nbsp; 🪙${acc.coins}</div>
-              </div>
-            </div>
-            <div style="display:flex; gap:6px;">
-              <button class="btn-primary" style="padding:7px 12px; font-size:12px;" onclick="loginAccount('${id}')">ログイン</button>
-              <button class="btn-danger" style="padding:7px 10px; font-size:12px;" onclick="openDeleteConfirmModal('${id}')">🗑️</button>
-            </div>
-          </div>
-        `;
-      });
-      container.innerHTML = html;
-    }
-
-    function createAccount() {
-      const nameInput = document.getElementById('new-user-name');
-      const name = nameInput.value.trim() || 'りく';
-      const route = document.getElementById('new-user-route').value;
-      const wantNotif = document.getElementById('new-user-notif').checked;
-      const customName = document.getElementById('custom-partner-name').value.trim() || 'ルナ';
-      const customColor = document.getElementById('custom-partner-color').value || '#38bdf8';
-
-      const newId = 'user_' + Date.now();
-      accounts[newId] = {
-        id: newId,
-        friendCode: 'FC-' + Math.floor(100000 + Math.random() * 900000),
-        name: name,
-        route: route,
-        customPartnerName: customName,
-        customPartnerColor: customColor,
-        level: 1,
-        exp: 0,
-        coins: 150,
-        bgTheme: 'stream',
-        unlockedBgs: ['stream', 'skyline', 'ocean', 'sakura'],
-        ownedItems: [],
-        equippedItems: [],
-        friends: [], // 最初はフレンド0人
-        quests: [
-          { id: 101, title: "朝のストレッチ＆深呼吸をする", diff: "easy", completed: false },
-          { id: 102, title: "集中して課題・勉強を30分進める", diff: "normal", completed: false },
-          { id: 103, title: "明日の準備と机の片付けをする", diff: "easy", completed: false }
-        ]
-      };
-
-      saveAllAccounts();
-      nameInput.value = '';
-      if (wantNotif) requestBrowserNotification(true);
-      loginAccount(newId);
-      showToast(`ようこそ ${name} さん！相棒との冒険が始まりました！`);
-    }
-
-    function loginAccount(id) {
-      if (!accounts[id]) return;
-      currentUserId = id;
-      previewingItemKey = null;
-      localStorage.setItem('qp_current_user_v2', id);
-      document.getElementById('screen-auth').classList.add('hidden');
-      document.getElementById('screen-main').classList.remove('hidden');
-      updateUI();
-    }
-
-    function switchAccountSelect() {
-      closeSettings();
-      resetTimer();
-      document.getElementById('screen-main').classList.add('hidden');
-      document.getElementById('screen-auth').classList.remove('hidden');
-      renderAuthScreen();
-    }
-
-    function openDeleteConfirmModal(targetId = null) {
-      pendingDeleteUserId = targetId || currentUserId;
-      const target = accounts[pendingDeleteUserId];
-      if (!target) return;
-      document.getElementById('delete-target-msg').innerText = `プレイヤー「${target.name}」(Lv.${target.level}) のデータを完全に削除しますか？この操作は取り消せません。`;
-      closeSettings();
-      document.getElementById('modal-delete-confirm').classList.add('active');
-    }
-
-    function closeDeleteConfirmModal() {
-      pendingDeleteUserId = null;
-      document.getElementById('modal-delete-confirm').classList.remove('active');
-    }
-
-    function executeDeleteAccount() {
-      if (!pendingDeleteUserId) return;
-      const deletedName = accounts[pendingDeleteUserId]?.name || '';
-      delete accounts[pendingDeleteUserId];
-      saveAllAccounts();
-
-      if (currentUserId === pendingDeleteUserId) {
-        currentUserId = null;
-        localStorage.removeItem('qp_current_user_v2');
-        document.getElementById('screen-main').classList.add('hidden');
-        document.getElementById('screen-auth').classList.remove('hidden');
-      }
-      closeDeleteConfirmModal();
-      renderAuthScreen();
-      showToast(`「${deletedName}」のアカウントを削除しました`);
-    }
-
-    /* ==========================================================================
-       3. 進化段階判定＆高精細SVGキャラクター描画（透明化バグ完全修正・形態激変）
-    ========================================================================== */
-    function getEvolutionStage(level) {
-      if (level >= 22) return 4;
-      if (level >= 12) return 3;
-      if (level >= 5) return 2;
-      return 1;
-    }
-
-    function buildPartnerSVG(user, stage, equippedList) {
-      const route = user.route;
-      const customColor = user.customPartnerColor || '#38bdf8';
-      const uid = 'grad_' + route + '_' + stage + '_' + Math.floor(Math.random() * 10000);
-
-      let defs = '';
-      let backLayer = '';
-      let bodyLayer = '';
-      let frontEquipLayer = '';
-
-      // 背後装備：天使の聖なる翼 & 覚醒の超オーラ
-      if (equippedList.includes('aura')) {
-        backLayer += `
-          <g>
-            <circle cx="100" cy="105" r="78" fill="none" stroke="#fbbf24" stroke-width="4" stroke-dasharray="12 6" opacity="0.95">
-              <animateTransform attributeName="transform" type="rotate" from="0 100 105" to="360 100 105" dur="8s" repeatCount="indefinite"/>
-            </circle>
-            <circle cx="100" cy="105" r="68" fill="rgba(245, 158, 11, 0.18)" stroke="#f97316" stroke-width="2.5"/>
-          </g>
-        `;
-      }
-      if (equippedList.includes('wings')) {
-        backLayer += `
-          <g fill="#ffffff" stroke="#bae6fd" stroke-width="2">
-            <path d="M75,105 Q20,45 15,90 Q35,105 55,108 Q25,115 30,132 Q55,130 78,120 Z"/>
-            <path d="M125,105 Q180,45 185,90 Q165,105 145,108 Q175,115 170,132 Q145,130 122,120 Z"/>
-          </g>
-        `;
-      }
-
-      // ルート＆進化段階ごとの劇的変化SVG（不透明度1.0でくっきり描画）
-      if (route === 'dragon') {
-        defs = `
-          <linearGradient id="${uid}_body" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${stage === 4 ? '#f43f5e' : stage === 3 ? '#ef4444' : stage === 2 ? '#f97316' : '#fbbf24'}"/>
-            <stop offset="100%" stop-color="${stage === 4 ? '#4c0519' : stage === 3 ? '#7f1d1d' : stage === 2 ? '#9a3412' : '#b45309'}"/>
-          </linearGradient>
-          <linearGradient id="${uid}_wing" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="#fb923c"/>
-            <stop offset="100%" stop-color="#7f1d1d"/>
-          </linearGradient>
-        `;
-        if (stage === 1) {
-          // 第1形態：ヒビ割れタマゴから顔を出すベビードラゴン
-          bodyLayer = `
-            <ellipse cx="100" cy="132" rx="36" ry="38" fill="#fef3c7" stroke="#d97706" stroke-width="3"/>
-            <path d="M66,120 L82,130 L98,118 L115,132 L134,120 L134,145 Q100,175 66,145 Z" fill="#fde68a" stroke="#b45309" stroke-width="2.5"/>
-            <circle cx="100" cy="92" r="26" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="2.5"/>
-            <polygon points="82,72 74,52 90,68" fill="#fef08a"/>
-            <polygon points="118,72 126,52 110,68" fill="#fef08a"/>
-            <circle cx="90" cy="90" r="5" fill="#fff"/><circle cx="91" cy="90" r="2.5" fill="#0f172a"/>
-            <circle cx="110" cy="90" r="5" fill="#fff"/><circle cx="109" cy="90" r="2.5" fill="#0f172a"/>
-          `;
-        } else if (stage === 2) {
-          // 第2形態：ブレイズドレイク（翼と尻尾が生える）
-          bodyLayer = `
-            <path d="M72,95 L22,55 L42,105 L68,112 Z" fill="url(#${uid}_wing)" stroke="#450a0a" stroke-width="2"/>
-            <path d="M128,95 L178,55 L158,105 L132,112 Z" fill="url(#${uid}_wing)" stroke="#450a0a" stroke-width="2"/>
-            <path d="M125,142 Q165,155 172,125 Q155,135 125,130 Z" fill="url(#${uid}_body)"/>
-            <ellipse cx="100" cy="122" rx="34" ry="40" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="2.5"/>
-            <ellipse cx="100" cy="126" rx="18" ry="26" fill="#fed7aa"/>
-            <circle cx="100" cy="78" r="28" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="2.5"/>
-            <polygon points="80,56 68,30 92,52" fill="#fde047" stroke="#78350f" stroke-width="1.5"/>
-            <polygon points="120,56 132,30 108,52" fill="#fde047" stroke="#78350f" stroke-width="1.5"/>
-            <polygon points="84,76 95,81 84,84" fill="#fef08a"/>
-            <polygon points="116,76 105,81 116,84" fill="#fef08a"/>
-          `;
-        } else if (stage === 3) {
-          // 第3形態：スカイワイバーン（巨大な双翼・鋭い角・胸の炎コア）
-          bodyLayer = `
-            <path d="M70,92 L8,32 L25,95 L48,88 L64,115 Z" fill="url(#${uid}_wing)" stroke="#450a0a" stroke-width="2.5"/>
-            <path d="M130,92 L192,32 L175,95 L152,88 L136,115 Z" fill="url(#${uid}_wing)" stroke="#450a0a" stroke-width="2.5"/>
-            <path d="M128,145 Q178,165 186,115 L172,110 Q162,140 124,132 Z" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="2"/>
-            <ellipse cx="100" cy="124" rx="40" ry="44" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="3"/>
-            <polygon points="100,104 114,122 100,140 86,122" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>
-            <path d="M72,72 L100,45 L128,72 L118,98 L82,98 Z" fill="url(#${uid}_body)" stroke="#450a0a" stroke-width="2.5"/>
-            <path d="M78,54 L52,18 L88,48 Z" fill="#fef08a" stroke="#78350f" stroke-width="2"/>
-            <path d="M122,54 L148,18 L112,48 Z" fill="#fef08a" stroke="#78350f" stroke-width="2"/>
-            <polygon points="82,76 96,82 82,86" fill="#fef08a"/>
-            <polygon points="118,76 104,82 118,86" fill="#fef08a"/>
-          `;
-        } else {
-          // 第4形態（最終）：創世の神龍王（4枚翼・黄金の王角・灼熱ブレスオーラ）
-          bodyLayer = `
-            <circle cx="100" cy="100" r="85" fill="none" stroke="#f43f5e" stroke-width="2" opacity="0.75"/>
-            <path d="M68,85 L4,18 L18,85 L44,78 L62,110 Z" fill="url(#${uid}_wing)" stroke="#fbbf24" stroke-width="2.5"/>
-            <path d="M132,85 L196,18 L182,85 L156,78 L138,110 Z" fill="url(#${uid}_wing)" stroke="#fbbf24" stroke-width="2.5"/>
-            <path d="M65,112 L14,125 L35,155 L68,136 Z" fill="#9f1239" stroke="#fbbf24" stroke-width="2"/>
-            <path d="M135,112 L186,125 L165,155 L132,136 Z" fill="#9f1239" stroke="#fbbf24" stroke-width="2"/>
-            <ellipse cx="100" cy="126" rx="44" ry="46" fill="url(#${uid}_body)" stroke="#fbbf24" stroke-width="3"/>
-            <polygon points="100,100 120,124 100,148 80,124" fill="#38bdf8" stroke="#ffffff" stroke-width="2"/>
-            <path d="M68,68 L100,36 L132,68 L120,98 L80,98 Z" fill="url(#${uid}_body)" stroke="#fbbf24" stroke-width="2.5"/>
-            <path d="M74,48 L38,8 L84,42 Z" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>
-            <path d="M126,48 L162,8 L116,42 Z" fill="#fbbf24" stroke="#fff" stroke-width="1.5"/>
-            <polygon points="100,36 92,14 108,14" fill="#38bdf8"/>
-            <polygon points="80,72 96,79 80,84" fill="#38bdf8"/>
-            <polygon points="120,72 104,79 120,84" fill="#38bdf8"/>
-          `;
-        }
-      } else if (route === 'spirit') {
-        defs = `
-          <linearGradient id="${uid}_sp" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="${stage === 4 ? '#e879f9' : stage === 3 ? '#38bdf8' : stage === 2 ? '#34d399' : '#fef08a'}"/>
-            <stop offset="100%" stop-color="${stage === 4 ? '#581c87' : stage === 3 ? '#1e3a8a' : stage === 2 ? '#065f46' : '#d97706'}"/>
-          </linearGradient>
-        `;
-        if (stage === 1) {
-          // 第1形態：ひだまり子ネコ精霊
-          bodyLayer = `
-            <ellipse cx="100" cy="130" rx="32" ry="30" fill="url(#${uid}_sp)" stroke="#78350f" stroke-width="2.5"/>
-            <circle cx="100" cy="90" r="28" fill="url(#${uid}_sp)" stroke="#78350f" stroke-width="2.5"/>
-            <polygon points="75,72 68,44 92,64" fill="url(#${uid}_sp)" stroke="#78350f" stroke-width="2.5"/>
-            <polygon points="125,72 132,44 108,64" fill="url(#${uid}_sp)" stroke="#78350f" stroke-width="2.5"/>
-            <circle cx="90" cy="88" r="4.5" fill="#1e293b"/>
-            <circle cx="110" cy="88" r="4.5" fill="#1e293b"/>
-            <path d="M95,97 Q100,102 105,97" fill="none" stroke="#1e293b" stroke-width="2.5" stroke-linecap="round"/>
-          `;
-        } else if (stage === 2) {
-          // 第2形態：スターキャット（大きな尻尾と額の星）
-          bodyLayer = `
-            <path d="M126,135 Q175,110 162,75 Q142,85 124,120 Z" fill="url(#${uid}_sp)" stroke="#064e3b" stroke-width="2.5"/>
-            <ellipse cx="100" cy="128" rx="36" ry="35" fill="url(#${uid}_sp)" stroke="#064e3b" stroke-width="2.5"/>
-            <circle cx="100" cy="84" r="30" fill="url(#${uid}_sp)" stroke="#064e3b" stroke-width="2.5"/>
-            <polygon points="74,66 62,32 92,58" fill="url(#${uid}_sp)" stroke="#064e3b" stroke-width="2.5"/>
-            <polygon points="126,66 138,32 108,58" fill="url(#${uid}_sp)" stroke="#064e3b" stroke-width="2.5"/>
-            <polygon points="100,62 103,69 111,69 105,74 107,81 100,77 93,81 95,74 89,69 97,69" fill="#fef08a"/>
-            <circle cx="88" cy="86" r="5" fill="#fff"/><circle cx="88" cy="86" r="2.5" fill="#0f172a"/>
-            <circle cx="112" cy="86" r="5" fill="#fff"/><circle cx="112" cy="86" r="2.5" fill="#0f172a"/>
-          `;
-        } else if (stage === 3) {
-          // 第3形態：九尾の月光精霊（複数の光る尾・三日月の光輪）
-          bodyLayer = `
-            <circle cx="100" cy="95" r="76" fill="none" stroke="#bae6fd" stroke-width="3" stroke-dasharray="18 8"/>
-            <path d="M72,135 Q20,115 26,75 Q46,95 75,122 Z" fill="#7dd3fc" stroke="#1e3a8a" stroke-width="2"/>
-            <path d="M128,135 Q180,115 174,75 Q154,95 125,122 Z" fill="#7dd3fc" stroke="#1e3a8a" stroke-width="2"/>
-            <path d="M68,145 Q18,148 16,115 Q44,125 72,136 Z" fill="#38bdf8" stroke="#1e3a8a" stroke-width="2"/>
-            <path d="M132,145 Q182,148 184,115 Q156,125 128,136 Z" fill="#38bdf8" stroke="#1e3a8a" stroke-width="2"/>
-            <ellipse cx="100" cy="128" rx="38" ry="38" fill="url(#${uid}_sp)" stroke="#1e3a8a" stroke-width="2.5"/>
-            <circle cx="100" cy="80" r="31" fill="url(#${uid}_sp)" stroke="#1e3a8a" stroke-width="2.5"/>
-            <polygon points="72,62 56,22 92,54" fill="url(#${uid}_sp)" stroke="#1e3a8a" stroke-width="2.5"/>
-            <polygon points="128,62 144,22 108,54" fill="url(#${uid}_sp)" stroke="#1e3a8a" stroke-width="2.5"/>
-            <path d="M93,58 A10,10 0 1,0 107,58 A7,7 0 1,1 93,58 Z" fill="#fef08a"/>
-            <circle cx="88" cy="82" r="5.5" fill="#fef08a"/>
-            <circle cx="112" cy="82" r="5.5" fill="#fef08a"/>
-          `;
-        } else {
-          // 第4形態（最終）：銀河の守護神獣（神々しい光翼・星雲マント・宇宙宝玉）
-          bodyLayer = `
-            <polygon points="100,12 122,42 162,36 148,74 182,98 148,122 162,160 122,154 100,184 78,154 38,160 52,122 18,98 52,74 38,36 78,42" fill="rgba(232, 121, 249, 0.28)" stroke="#f0abfc" stroke-width="2"/>
-            <ellipse cx="100" cy="128" rx="42" ry="42" fill="url(#${uid}_sp)" stroke="#fdf4ff" stroke-width="3"/>
-            <circle cx="100" cy="126" r="14" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
-            <circle cx="100" cy="76" r="32" fill="url(#${uid}_sp)" stroke="#fdf4ff" stroke-width="3"/>
-            <polygon points="70,58 48,14 92,50" fill="#f0abfc" stroke="#fff" stroke-width="2"/>
-            <polygon points="130,58 152,14 108,50" fill="#f0abfc" stroke="#fff" stroke-width="2"/>
-            <circle cx="100" cy="36" r="9" fill="#fbbf24" stroke="#fff" stroke-width="2"/>
-            <circle cx="87" cy="78" r="6" fill="#38bdf8"/>
-            <circle cx="113" cy="78" r="6" fill="#38bdf8"/>
-          `;
-        }
-      } else if (route === 'robot') {
-        defs = `
-          <linearGradient id="${uid}_rb" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0%" stop-color="${stage === 4 ? '#38bdf8' : stage === 3 ? '#818cf8' : stage === 2 ? '#94a3b8' : '#cbd5e1'}"/>
-            <stop offset="100%" stop-color="${stage === 4 ? '#1e3a8a' : stage === 3 ? '#312e81' : stage === 2 ? '#334155' : '#475569'}"/>
-          </linearGradient>
-        `;
-        if (stage === 1) {
-          // 第1形態：おそうじミニロボ
-          bodyLayer = `
-            <rect x="64" y="102" width="72" height="50" rx="16" fill="url(#${uid}_rb)" stroke="#1e293b" stroke-width="3"/>
-            <rect x="70" y="58" width="60" height="42" rx="14" fill="url(#${uid}_rb)" stroke="#1e293b" stroke-width="3"/>
-            <line x1="100" y1="58" x2="100" y2="38" stroke="#94a3b8" stroke-width="4"/>
-            <circle cx="100" cy="34" r="6" fill="#ef4444"/>
-            <rect x="78" y="70" width="44" height="18" rx="8" fill="#0f172a"/>
-            <circle cx="90" cy="79" r="4.5" fill="#38bdf8"/>
-            <circle cx="110" cy="79" r="4.5" fill="#38bdf8"/>
-          `;
-        } else if (stage === 2) {
-          // 第2形態：ジェットサイバー（肩パーツ＆ブースター）
-          bodyLayer = `
-            <polygon points="58,95 26,80 34,120 62,118" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
-            <polygon points="142,95 174,80 166,120 138,118" fill="#0284c7" stroke="#0f172a" stroke-width="2.5"/>
-            <rect x="60" y="96" width="80" height="62" rx="12" fill="url(#${uid}_rb)" stroke="#0f172a" stroke-width="3"/>
-            <circle cx="100" cy="124" r="13" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
-            <rect x="66" y="48" width="68" height="44" rx="10" fill="url(#${uid}_rb)" stroke="#0f172a" stroke-width="3"/>
-            <polygon points="74,64 126,64 120,78 80,78" fill="#0f172a"/>
-            <polygon points="80,68 96,71 80,74" fill="#22d3ee"/>
-            <polygon points="120,68 104,71 120,74" fill="#22d3ee"/>
-          `;
-        } else if (stage === 3) {
-          // 第3形態：アルティメットナイト（重装甲＆エネルギーブレード翼）
-          bodyLayer = `
-            <polygon points="62,88 12,38 22,98 58,112" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
-            <polygon points="138,88 188,38 178,98 142,112" fill="#38bdf8" stroke="#fff" stroke-width="2"/>
-            <rect x="54" y="92" width="92" height="68" rx="14" fill="url(#${uid}_rb)" stroke="#e0e7ff" stroke-width="3"/>
-            <polygon points="100,104 120,124 100,144 80,124" fill="#f59e0b" stroke="#fff" stroke-width="2"/>
-            <polygon points="64,46 100,28 136,46 130,88 70,88" fill="url(#${uid}_rb)" stroke="#e0e7ff" stroke-width="3"/>
-            <polygon points="100,28 92,10 108,10" fill="#fbbf24"/>
-            <polygon points="76,62 124,62 118,76 82,76" fill="#0f172a"/>
-            <rect x="82" y="66" width="36" height="6" rx="3" fill="#f43f5e"/>
-          `;
-        } else {
-          // 第4形態（最終）：超次元コスモ機神（6枚光翼・黄金フレーム・次元リアクター）
-          bodyLayer = `
-            <polygon points="60,82 4,16 16,84 56,104" fill="#38bdf8" stroke="#fbbf24" stroke-width="2.5"/>
-            <polygon points="140,82 196,16 184,84 144,104" fill="#38bdf8" stroke="#fbbf24" stroke-width="2.5"/>
-            <polygon points="56,110 8,116 26,154 60,136" fill="#6366f1" stroke="#fbbf24" stroke-width="2"/>
-            <polygon points="144,110 192,116 174,154 140,136" fill="#6366f1" stroke="#fbbf24" stroke-width="2"/>
-            <rect x="50" y="90" width="100" height="72" rx="16" fill="url(#${uid}_rb)" stroke="#fbbf24" stroke-width="3.5"/>
-            <circle cx="100" cy="126" r="18" fill="#fbbf24" stroke="#fff" stroke-width="2.5"/>
-            <circle cx="100" cy="126" r="9" fill="#38bdf8"/>
-            <polygon points="62,42 100,20 138,42 132,86 68,86" fill="url(#${uid}_rb)" stroke="#fbbf24" stroke-width="3.5"/>
-            <polygon points="74,36 56,12 86,30" fill="#fbbf24"/>
-            <polygon points="126,36 144,12 114,30" fill="#fbbf24"/>
-            <polygon points="74,58 126,58 120,74 80,74" fill="#090d16"/>
-            <polygon points="80,62 98,66 80,70" fill="#fbbf24"/>
-            <polygon points="120,62 102,66 120,70" fill="#fbbf24"/>
-          `;
-        }
-      } else {
-        // オリジナル相棒ルート（ユーザー選択カラーで4段階進化）
-        defs = `
-          <radialGradient id="${uid}_cust" cx="40%" cy="35%" r="65%">
-            <stop offset="0%" stop-color="#ffffff"/>
-            <stop offset="45%" stop-color="${customColor}"/>
-            <stop offset="100%" stop-color="#0f172a"/>
-          </radialGradient>
-        `;
-        const radius = 34 + stage * 8;
-        bodyLayer = `
-          ${stage >= 2 ? `<path d="M68,95 L22,50 L44,108 Z" fill="${customColor}" stroke="#fff" stroke-width="2"/>
-                        <path d="M132,95 L178,50 L156,108 Z" fill="${customColor}" stroke="#fff" stroke-width="2"/>` : ''}
-          ${stage >= 3 ? `<circle cx="100" cy="105" r="76" fill="none" stroke="${customColor}" stroke-width="3" stroke-dasharray="14 6"/>` : ''}
-          <circle cx="100" cy="108" r="${radius}" fill="url(#${uid}_cust)" stroke="#ffffff" stroke-width="${1.5 + stage * 0.5}"/>
-          ${stage >= 4 ? `<polygon points="100,26 86,52 114,52" fill="#fbbf24" stroke="#fff" stroke-width="2"/>` : ''}
-          <circle cx="88" cy="102" r="5.5" fill="#fff"/><circle cx="88" cy="102" r="2.8" fill="#0f172a"/>
-          <circle cx="112" cy="102" r="5.5" fill="#fff"/><circle cx="112" cy="102" r="2.8" fill="#0f172a"/>
-          <path d="M92,116 Q100,124 108,116" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"/>
-        `;
-      }
-
-      // 前面装備：クラウン・グラサン・竜殺しの大剣
-      if (equippedList.includes('crown')) {
-        frontEquipLayer += `
-          <g transform="translate(76, 12)">
-            <polygon points="4,26 0,6 14,16 24,2 34,16 48,6 44,26" fill="#fbbf24" stroke="#78350f" stroke-width="2"/>
-            <circle cx="24" cy="18" r="3" fill="#ef4444"/>
-          </g>
-        `;
-      }
-      if (equippedList.includes('glasses')) {
-        frontEquipLayer += `
-          <g transform="translate(72, 70)">
-            <rect x="2" y="2" width="23" height="12" rx="3" fill="#090d16" stroke="#fbbf24" stroke-width="1.5"/>
-            <rect x="31" y="2" width="23" height="12" rx="3" fill="#090d16" stroke="#fbbf24" stroke-width="1.5"/>
-            <line x1="25" y1="6" x2="31" y2="6" stroke="#fbbf24" stroke-width="2"/>
-          </g>
-        `;
-      }
-      if (equippedList.includes('sword')) {
-        frontEquipLayer += `
-          <g transform="translate(142, 65) rotate(22)">
-            <polygon points="10,0 16,12 16,68 4,68 4,12" fill="#e2e8f0" stroke="#38bdf8" stroke-width="2"/>
-            <rect x="-4" y="68" width="28" height="7" rx="3" fill="#fbbf24" stroke="#78350f" stroke-width="1.5"/>
-            <rect x="7" y="75" width="6" height="16" fill="#78350f"/>
-          </g>
-        `;
-      }
-
-      return `
-        <svg viewBox="0 0 200 200" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="opacity:1;">
-          <defs>${defs}</defs>
-          ${backLayer}
-          ${bodyLayer}
-          ${frontEquipLayer}
-        </svg>
-      `;
-    }
-
-    /* ==========================================================================
-       4. UI更新・タブ制御
-    ========================================================================== */
-    function updateUI() {
-      const user = getCurrentUser();
-      if (!user) return;
-
-      const stage = getEvolutionStage(user.level);
-      const routeIcons = { dragon: '🐉', spirit: '🐱', robot: '🤖', custom: '✨' };
-      const routeLabels = {
-        dragon: '🐉 ドラゴンルート',
-        spirit: '🐱 もふもふ精霊ルート',
-        robot: '🤖 メカロボルート',
-        custom: '✨ オリジナルルート'
-      };
-
-      document.getElementById('header-avatar').innerText = routeIcons[user.route] || '🐉';
-      document.getElementById('header-username').innerText = user.name;
-      document.getElementById('header-route-name').innerText = routeLabels[user.route] || '';
-      document.getElementById('header-coins').innerText = user.coins;
-      document.getElementById('my-friend-id').value = user.friendCode;
-
-      // 相棒の名前・形態名・レベル・経験値バー
-      const formList = routeFormNames[user.route] || routeFormNames.dragon;
-      const partnerName = user.route === 'custom'
-        ? `${user.customPartnerName}（${formList[stage - 1]}）`
-        : formList[stage - 1];
-
-      document.getElementById('partner-display-name').innerText = partnerName;
-      document.getElementById('partner-form-badge').innerText = stage === 4 ? '最終形態' : `第${stage}形態`;
-      document.getElementById('partner-lvl').innerText = user.level;
-      document.getElementById('partner-exp').innerText = user.exp;
-
-      const nextExp = user.level * 100;
-      document.getElementById('partner-next-exp').innerText = nextExp;
-      document.getElementById('partner-exp-bar').style.width = Math.min(100, (user.exp / nextExp) * 100) + '%';
-
-      const nextEvoLvl = stage === 1 ? 5 : (stage === 2 ? 12 : (stage === 3 ? 22 : null));
-      document.getElementById('next-evo-hint').innerText = nextEvoLvl
-        ? `次の形態進化（第${stage + 1}形態）まであと Lv.${nextEvoLvl - user.level}`
-        : '✨ 最高位・最終形態に到達済み！';
-
-      // メイン画面の相棒SVG描画
-      document.getElementById('partner-svg-container').innerHTML = buildPartnerSVG(user, stage, user.equippedItems);
-
-      renderQuests();
-      renderShop();
-      renderFriends();
-    }
-
-    function switchTab(tabName) {
-      ['home', 'quest', 'shop', 'friend'].forEach(t => {
-        document.getElementById(`tab-${t}`).classList.add('hidden');
-      });
-      document.querySelectorAll('.nav-tab').forEach(el => {
-        el.classList.toggle('active', el.getAttribute('data-tab') === tabName);
-      });
-      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
-      if (tabName === 'shop') {
-        previewingItemKey = null;
-        renderShop();
-      }
-    }
-
-    /* ==========================================================================
-       5. クエスト機能（個別達成型・一括完了ボタン廃止）
-    ========================================================================== */
-    function renderQuests() {
-      const user = getCurrentUser();
-      const container = document.getElementById('quest-list-container');
-      if (!user.quests || user.quests.length === 0) {
-        container.innerHTML = '<div style="text-align:center; padding:18px; color:var(--text-muted); font-size:13px;">クエストがありません。「＋ 新規クエスト」から追加してください！</div>';
-        return;
-      }
-
-      const diffBadges = {
-        easy: '⭐ かんたん (🪙+15 / EXP+25)',
-        normal: '⭐⭐ ふつう (🪙+30 / EXP+50)',
-        hard: '⭐⭐⭐ むずかしい (🪙+55 / EXP+90)'
-      };
-
-      let html = '';
-      user.quests.forEach(q => {
-        html += `
-          <div class="quest-item ${q.completed ? 'completed' : ''}">
-            <div style="flex:1; min-width:0;">
-              <div class="q-name" style="font-weight:700; font-size:14px; margin-bottom:3px; word-break:break-word;">${escapeHtml(q.title)}</div>
-              <div style="font-size:11px; color:var(--text-muted);">${diffBadges[q.diff] || diffBadges.normal}</div>
-            </div>
-            <div style="display:flex; gap:6px; flex-shrink:0;">
-              ${q.completed
-                ? '<span style="color:var(--success); font-weight:800; font-size:12px; padding:6px 8px;">✅ 達成済</span>'
-                : `<button class="btn-success" style="padding:7px 12px; font-size:12px;" onclick="completeQuest(${q.id})">完了する</button>`
-              }
-              <button class="btn-ghost" style="padding:7px 9px; font-size:11px;" onclick="deleteQuest(${q.id})" title="削除">✕</button>
-            </div>
-          </div>
-        `;
-      });
-      container.innerHTML = html;
-    }
-
-    function completeQuest(id) {
-      const user = getCurrentUser();
-      const q = user.quests.find(item => item.id === id);
-      if (!q || q.completed) return;
-
-      q.completed = true;
-      const rewardExp = q.diff === 'hard' ? 90 : (q.diff === 'normal' ? 50 : 25);
-      const rewardCoin = q.diff === 'hard' ? 55 : (q.diff === 'normal' ? 30 : 15);
-
-      user.coins += rewardCoin;
-      showToast(`クエスト達成！ 🪙+${rewardCoin} / EXP+${rewardExp}`);
-      addExp(rewardExp);
-      saveAllAccounts();
-      updateUI();
-    }
-
-    function deleteQuest(id) {
-      const user = getCurrentUser();
-      user.quests = user.quests.filter(item => item.id !== id);
-      saveAllAccounts();
-      renderQuests();
-    }
-
-    function addExp(expVal) {
-      const user = getCurrentUser();
-      const oldStage = getEvolutionStage(user.level);
-      user.exp += expVal;
-
-      let evolved = false;
-      while (user.exp >= user.level * 100) {
-        user.exp -= user.level * 100;
-        user.level++;
-        if (getEvolutionStage(user.level) > oldStage) {
-          evolved = true;
-        }
-      }
-
-      if (evolved) {
-        triggerEvolutionModal(user);
-      }
-    }
-
-    function openAddQuestModal() {
-      document.getElementById('modal-add-quest').classList.add('active');
-    }
-    function closeAddQuestModal() {
-      document.getElementById('modal-add-quest').classList.remove('active');
-    }
-
-    function createNewQuest() {
-      const titleInput = document.getElementById('q-title');
-      const title = titleInput.value.trim();
-      const diff = document.getElementById('q-diff').value;
-      if (!title) {
-        showToast('クエスト内容を入力してください');
-        return;
-      }
-
-      const user = getCurrentUser();
-      user.quests.unshift({ id: Date.now(), title, diff, completed: false });
-      saveAllAccounts();
-      titleInput.value = '';
-      closeAddQuestModal();
-      updateUI();
-      showToast('新しいクエストを追加しました！');
-    }
-
-    /* ==========================================================================
-       6. ショップ＆アイテム装着リアルタイムプレビュー
-    ========================================================================== */
-    function renderShop() {
-      const user = getCurrentUser();
-      if (!user) return;
-
-      // 背景ショップ
-      let bgHtml = '';
-      Object.keys(bgThemes).forEach(key => {
-        const theme = bgThemes[key];
-        const isUnlocked = user.unlockedBgs.includes(key);
-        const isCurrent = user.bgTheme === key;
-        bgHtml += `
-          <div class="shop-card">
-            <div style="font-size:13px; font-weight:800; margin-bottom:6px;">${theme.name}</div>
-            <div style="font-size:12px; color:${isCurrent ? '#38bdf8' : 'var(--gold)'}; font-weight:700; margin-bottom:10px;">
-              ${isUnlocked ? (isCurrent ? '✨ 適用中' : '所持済み') : '🪙 ' + theme.price}
-            </div>
-            ${isUnlocked
-              ? `<button class="btn-primary" style="padding:7px; font-size:12px;" ${isCurrent ? 'disabled' : `onclick="setBgTheme('${key}')"`}>${isCurrent ? '適用中' : '背景にする'}</button>`
-              : `<button class="btn-gold" style="padding:7px; font-size:12px;" onclick="buyBgTheme('${key}')">購入する</button>`
-            }
-          </div>
-        `;
-      });
-      document.getElementById('bg-shop-grid').innerHTML = bgHtml;
-
-      // 試着プレビューの更新
-      const stage = getEvolutionStage(user.level);
-      let previewList = [...user.equippedItems];
-      if (previewingItemKey && !previewList.includes(previewingItemKey)) {
-        previewList.push(previewingItemKey);
-      }
-      document.getElementById('shop-preview-svg').innerHTML = buildPartnerSVG(user, stage, previewList);
-      document.getElementById('preview-item-label').innerText = previewingItemKey
-        ? `試着中：${shopItems[previewingItemKey].name}`
-        : (user.equippedItems.length > 0 ? `現在の装備（${user.equippedItems.length}個装着中）` : '現在の装備：なし');
-
-      // 装備アイテムショップ
-      let itemHtml = '';
-      Object.keys(shopItems).forEach(key => {
-        const item = shopItems[key];
-        const isOwned = user.ownedItems.includes(key);
-        const isEquipped = user.equippedItems.includes(key);
-        const isPreviewing = previewingItemKey === key;
-
-        itemHtml += `
-          <div class="shop-card ${isPreviewing ? 'previewing' : ''}">
-            <div style="font-size:32px; margin-bottom:6px;">${item.icon}</div>
-            <div style="font-size:13px; font-weight:800; margin-bottom:4px;">${item.name}</div>
-            <div style="font-size:11px; color:${isEquipped ? '#10b981' : 'var(--gold)'}; font-weight:700; margin-bottom:8px;">
-              ${isOwned ? (isEquipped ? '✅ 装着中' : '所持済み') : '🪙 ' + item.price}
-            </div>
-            <div style="display:flex; flex-direction:column; gap:5px;">
-              <button class="btn-ghost" style="padding:5px; font-size:11px;" onclick="previewEquipItem('${key}')">
-                ${isPreviewing ? '👀 試着中' : '👀 試着プレビュー'}
-              </button>
-              ${isOwned
-                ? `<button class="${isEquipped ? 'btn-danger' : 'btn-primary'}" style="padding:6px; font-size:12px;" onclick="toggleEquip('${key}')">${isEquipped ? '外す' : '装着する'}</button>`
-                : `<button class="btn-gold" style="padding:6px; font-size:12px;" onclick="buyItem('${key}')">購入する</button>`
-              }
-            </div>
-          </div>
-        `;
-      });
-      document.getElementById('item-shop-grid').innerHTML = itemHtml;
-    }
-
-    function previewEquipItem(key) {
-      previewingItemKey = (previewingItemKey === key) ? null : key;
-      renderShop();
-    }
-
-    function buyBgTheme(key) {
-      const user = getCurrentUser();
-      const theme = bgThemes[key];
-      if (user.coins < theme.price) {
-        showToast('コインが足りません！クエストを達成して集めよう！');
-        return;
-      }
-      user.coins -= theme.price;
-      user.unlockedBgs.push(key);
-      user.bgTheme = key;
-      saveAllAccounts();
-      updateUI();
-      showToast(`背景「${theme.name}」を購入・適用しました！`);
-    }
-
-    function setBgTheme(key) {
-      const user = getCurrentUser();
-      user.bgTheme = key;
-      saveAllAccounts();
-      updateUI();
-      showToast(`背景を「${bgThemes[key].name}」に変更しました！`);
-    }
-
-    function buyItem(key) {
-      const user = getCurrentUser();
-      const item = shopItems[key];
-      if (user.coins < item.price) {
-        showToast('コインが足りません！');
-        return;
-      }
-      user.coins -= item.price;
-      user.ownedItems.push(key);
-      if (!user.equippedItems.includes(key)) {
-        user.equippedItems.push(key);
-      }
-      previewingItemKey = null;
-      saveAllAccounts();
-      updateUI();
-      showToast(`「${item.name}」を購入して装着しました！`);
-    }
-
-    function toggleEquip(key) {
-      const user = getCurrentUser();
-      const idx = user.equippedItems.indexOf(key);
-      if (idx > -1) {
-        user.equippedItems.splice(idx, 1);
-        showToast(`「${shopItems[key].name}」を外しました`);
-      } else {
-        user.equippedItems.push(key);
-        showToast(`「${shopItems[key].name}」を装着しました！`);
-      }
-      previewingItemKey = null;
-      saveAllAccounts();
-      updateUI();
-    }
-
-    /* ==========================================================================
-       7. フレンド機能（初期状態0人・追加した相手とのみ接続）
-    ========================================================================== */
-    function renderFriends() {
-      const user = getCurrentUser();
-      const container = document.getElementById('friend-list-container');
-
-      if (!user.friends || user.friends.length === 0) {
-        container.innerHTML = `
-          <div style="text-align:center; padding:24px 14px; background:rgba(10,15,28,0.5); border-radius:16px; border:1px dashed var(--panel-border);">
-            <div style="font-size:28px; margin-bottom:6px;">🌱</div>
-            <div style="font-size:13px; font-weight:700; margin-bottom:4px;">まだフレンドはいません（0人）</div>
-            <div style="font-size:11px; color:var(--text-muted);">上の欄に友達のフレンドIDを入力して追加すると、追加した人とだけつながることができます。</div>
-          </div>
-        `;
-        return;
-      }
-
-      // 自分と追加済みフレンドだけのランキング表示
-      const rankingList = [
-        { name: user.name + '（あなた）', level: user.level, isMe: true },
-        ...user.friends.map(f => ({ id: f.id, code: f.code, name: f.name, level: f.level, isMe: false }))
-      ].sort((a, b) => b.level - a.level);
-
-      let html = `<h4 style="font-size:13px; color:var(--gold); margin-bottom:10px;">🏆 フレンド内レベルランキング（${user.friends.length}人と接続中）</h4>`;
-      rankingList.forEach((member, index) => {
-        const rankBadge = index === 0 ? '🥇' : (index === 1 ? '🥈' : (index === 2 ? '🥉' : `${index + 1}位`));
-        html += `
-          <div style="display:flex; justify-content:space-between; align-items:center; background:rgba(10,15,28,0.65); padding:11px 14px; border-radius:14px; margin-bottom:8px; border:1px solid ${member.isMe ? 'rgba(99,102,241,0.5)' : 'var(--panel-border)'};">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <span style="font-size:16px; font-weight:800;">${rankBadge}</span>
-              <div>
-                <div style="font-weight:800; font-size:14px;">${escapeHtml(member.name)}</div>
-                <div style="font-size:11px; color:var(--gold);">Lv.${member.level}</div>
-              </div>
-            </div>
-            ${member.isMe
-              ? '<span style="font-size:11px; color:var(--text-muted);">自分</span>'
-              : `<button class="btn-primary" style="padding:6px 11px; font-size:12px;" onclick="sendYell('${member.id}')">🔥 エール</button>`
-            }
-          </div>
-        `;
-      });
-      container.innerHTML = html;
-    }
-
-    function copyMyId() {
-      const input = document.getElementById('my-friend-id');
-      input.select();
-      input.setSelectionRange(0, 99999);
-      try {
-        document.execCommand('copy');
-        showToast('フレンドIDをクリップボードにコピーしました！');
-      } catch (e) {
-        showToast('コピーしました: ' + input.value);
-      }
-    }
-
-    function addFriend() {
-      const input = document.getElementById('friend-input-id');
-      const code = input.value.trim().toUpperCase();
-      if (!code) {
-        showToast('フレンドIDを入力してください');
-        return;
-      }
-
-      const user = getCurrentUser();
-      if (code === user.friendCode) {
-        showToast('自分自身のIDは追加できません');
-        return;
-      }
-      if (user.friends.some(f => f.code === code)) {
-        showToast('すでにフレンドに追加されています');
-        return;
-      }
-
-      // 端末内の他アカウントに一致するIDがあればその名前・レベルを参照
-      let targetName = `冒険者 (${code.slice(-4)})`;
-      let targetLvl = Math.floor(Math.random() * 5) + 1;
-      Object.values(accounts).forEach(acc => {
-        if (acc.friendCode === code) {
-          targetName = acc.name;
-          targetLvl = acc.level;
-        }
-      });
-
-      user.friends.push({
-        id: 'fr_' + Date.now(),
-        code: code,
-        name: targetName,
-        level: targetLvl
-      });
-
-      saveAllAccounts();
-      input.value = '';
-      updateUI();
-      showToast(`「${targetName}」とフレンドになりました！`);
-    }
-
-    function sendYell(friendId) {
-      const user = getCurrentUser();
-      const friend = user.friends.find(f => f.id === friendId);
-      if (!friend) return;
-
-      user.coins += 20;
-      addExp(25);
-      saveAllAccounts();
-      updateUI();
-      showToast(`${friend.name} にエールを送りました！ 🪙+20 / EXP+25`);
-    }
-
-    /* ==========================================================================
-       8. ポモドーロ集中タイマー & 進化モーダル・通知設定
-    ========================================================================== */
-    function toggleTimer() {
-      const btn = document.getElementById('btn-timer-start');
-      if (timerRunning) {
-        clearInterval(timerInterval);
-        timerRunning = false;
-        btn.innerText = '▶️ 再開する';
-        return;
-      }
-
-      timerRunning = true;
-      btn.innerText = '⏸️ 一時停止';
-      timerInterval = setInterval(() => {
-        timeLeft--;
-        const m = Math.floor(timeLeft / 60);
-        const s = timeLeft % 60;
-        document.getElementById('timer-display').innerText = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-
-        if (timeLeft <= 0) {
-          clearInterval(timerInterval);
-          timerRunning = false;
-          timeLeft = 25 * 60;
-          document.getElementById('timer-display').innerText = '25:00';
-          btn.innerText = '▶️ 集中スタート';
-
-          const user = getCurrentUser();
-          user.coins += 50;
-          showToast('🎉 25分集中達成！ 🪙+50 / EXP+60 を獲得！');
-          addExp(60);
-          saveAllAccounts();
-          updateUI();
-        }
-      }, 1000);
-    }
-
-    function resetTimer() {
-      clearInterval(timerInterval);
-      timerRunning = false;
-      timeLeft = 25 * 60;
-      document.getElementById('timer-display').innerText = '25:00';
-      const btn = document.getElementById('btn-timer-start');
-      if (btn) btn.innerText = '▶️ 集中スタート';
-    }
-
-    function triggerEvolutionModal(user) {
-      const stage = getEvolutionStage(user.level);
-      const formList = routeFormNames[user.route] || routeFormNames.dragon;
-      const newFormName = formList[stage - 1];
-
-      document.getElementById('evo-preview-svg').innerHTML = buildPartnerSVG(user, stage, user.equippedItems);
-      document.getElementById('evolution-msg').innerText = `Lv.${user.level} に到達！相棒が「${newFormName}（第${stage}形態）」へと劇的に進化しました！`;
-      document.getElementById('modal-evolution').classList.add('active');
-    }
-
-    function closeEvolutionModal() {
-      document.getElementById('modal-evolution').classList.remove('active');
-    }
-
-    function openSettings() {
-      document.getElementById('modal-settings').classList.add('active');
-    }
-    function closeSettings() {
-      document.getElementById('modal-settings').classList.remove('active');
-    }
-
-    function requestBrowserNotification(silent = false) {
-      if (!("Notification" in window)) {
-        if (!silent) showToast("このブラウザは通知機能に対応していません");
-        return;
-      }
-      Notification.requestPermission().then(permission => {
-        if (permission === "granted") {
-          new Notification("Quest & Partner", {
-            body: "リマインド通知が有効になりました！相棒と一緒にクエストを達成しましょう。"
-          });
-          if (!silent) showToast("🔔 通知を許可しました！");
-        } else if (!silent) {
-          showToast("通知がブロックされています（ブラウザ設定から変更できます）");
-        }
-      });
-    }
-
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    /* ==========================================================================
-       9. 高精細リアルタイムアニメーション背景（Canvas描画）
-          - 🌿 苔むす神秘の渓流（原生林の樹冠・シダ・苔岩・滝・水しぶき・霧）
-          - 🏯 黄金の天空城（雲海・黄金の尖塔城・立ち上る光の粒子）
-          - 🌊 深海の光芒 / 🌸 満開の桜並木 / 🌌 銀河ネビュラ / 🐉 紅蓮の龍神殿
-    ========================================================================== */
-    function initCanvasBg() {
-      const canvas = document.getElementById('bg-canvas');
-      const ctx = canvas.getContext('2d');
-      let w = (canvas.width = window.innerWidth);
-      let h = (canvas.height = window.innerHeight);
-
-      window.addEventListener('resize', () => {
-        w = canvas.width = window.innerWidth;
-        h = canvas.height = window.innerHeight;
-      });
-
-      // パーティクル生成（水しぶき・光の粒・花びら・気泡・星）
-      const particles = Array.from({ length: 85 }, () => ({
-        x: Math.random() * w,
-        y: Math.random() * h,
-        r: Math.random() * 3.5 + 1.2,
-        vy: Math.random() * 1.1 + 0.3,
-        vx: (Math.random() - 0.5) * 0.7,
-        phase: Math.random() * Math.PI * 2
-      }));
-
-      // 滝の水流パーティクル
-      const waterfallDrops = Array.from({ length: 70 }, () => ({
-        offsetX: (Math.random() - 0.5) * 68,
-        y: Math.random(),
-        speed: Math.random() * 0.015 + 0.008,
-        len: Math.random() * 18 + 8
-      }));
-
-      let tick = 0;
-
-      function drawMossyStream(t) {
-        // 深い原生林の背景グラデーション
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-        skyGrad.addColorStop(0, '#041f15');
-        skyGrad.addColorStop(0.45, '#0b3b28');
-        skyGrad.addColorStop(1, '#041712');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, w, h);
-
-        // 木漏れ日の光芒（ゴッドレイ）
-        ctx.save();
-        const rayGrad = ctx.createLinearGradient(w * 0.2, 0, w * 0.55, h * 0.7);
-        rayGrad.addColorStop(0, 'rgba(167, 243, 208, 0.22)');
-        rayGrad.addColorStop(1, 'rgba(167, 243, 208, 0)');
-        ctx.fillStyle = rayGrad;
-        ctx.beginPath();
-        ctx.moveTo(w * 0.15, 0);
-        ctx.lineTo(w * 0.48, 0);
-        ctx.lineTo(w * 0.75, h * 0.75);
-        ctx.lineTo(w * 0.1, h * 0.75);
-        ctx.closePath();
-        ctx.fill();
-        ctx.restore();
-
-        // 奥の原生林のシルエット
-        ctx.fillStyle = '#062c1e';
-        for (let i = 0; i <= 10; i++) {
-          const cx = (w / 10) * i;
-          const cy = h * 0.24 + Math.sin(i * 1.7 + t * 0.01) * 8;
-          ctx.beginPath();
-          ctx.arc(cx, cy, w * 0.13, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 左右の苔むした巨岩
-        const wfX = w * 0.56;
-        const wfTop = h * 0.28;
-        const wfBottom = h * 0.74;
-
-        // 左の苔岩
-        const rockGradL = ctx.createLinearGradient(0, wfTop, wfX, wfBottom);
-        rockGradL.addColorStop(0, '#365314');
-        rockGradL.addColorStop(0.5, '#1a2e05');
-        rockGradL.addColorStop(1, '#0f1f0a');
-        ctx.fillStyle = rockGradL;
-        ctx.beginPath();
-        ctx.moveTo(0, h * 0.34);
-        ctx.quadraticCurveTo(wfX * 0.65, wfTop - 15, wfX - 34, wfTop + 10);
-        ctx.lineTo(wfX - 42, wfBottom);
-        ctx.lineTo(0, wfBottom + 30);
-        ctx.closePath();
-        ctx.fill();
-
-        // 右の苔岩
-        const rockGradR = ctx.createLinearGradient(wfX, wfTop, w, wfBottom);
-        rockGradR.addColorStop(0, '#4d7c0f');
-        rockGradR.addColorStop(0.6, '#1a2e05');
-        rockGradR.addColorStop(1, '#091508');
-        ctx.fillStyle = rockGradR;
-        ctx.beginPath();
-        ctx.moveTo(w, h * 0.26);
-        ctx.quadraticCurveTo(wfX + 90, wfTop - 20, wfX + 34, wfTop + 8);
-        ctx.lineTo(wfX + 44, wfBottom);
-        ctx.lineTo(w, wfBottom + 20);
-        ctx.closePath();
-        ctx.fill();
-
-        // 中央を流れ落ちる清流の滝本体
-        const wfGrad = ctx.createLinearGradient(0, wfTop, 0, wfBottom);
-        wfGrad.addColorStop(0, 'rgba(209, 250, 229, 0.85)');
-        wfGrad.addColorStop(0.5, 'rgba(110, 231, 183, 0.65)');
-        wfGrad.addColorStop(1, 'rgba(236, 253, 245, 0.92)');
-        ctx.fillStyle = wfGrad;
-        ctx.fillRect(wfX - 34, wfTop + 8, 68, wfBottom - wfTop);
-
-        // 滝の流れる水脈アニメーション
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 2;
-        waterfallDrops.forEach(d => {
-          d.y += d.speed;
-          if (d.y > 1) d.y = 0;
-          const dy = wfTop + 10 + d.y * (wfBottom - wfTop - 15);
-          ctx.beginPath();
-          ctx.moveTo(wfX + d.offsetX, dy);
-          ctx.lineTo(wfX + d.offsetX, dy + d.len);
-          ctx.stroke();
-        });
-
-        // エメラルドグリーンの滝壺・渓流
-        const poolGrad = ctx.createLinearGradient(0, wfBottom - 10, 0, h);
-        poolGrad.addColorStop(0, '#0d9488');
-        poolGrad.addColorStop(0.4, '#0f766e');
-        poolGrad.addColorStop(1, '#042f2e');
-        ctx.fillStyle = poolGrad;
-        ctx.fillRect(0, wfBottom - 5, w, h - wfBottom + 5);
-
-        // 滝壺の白い水煙・波紋
-        ctx.fillStyle = 'rgba(236, 253, 245, 0.45)';
-        for (let i = 0; i < 6; i++) {
-          const rx = wfX + Math.sin(t * 0.03 + i) * 32;
-          const rr = 16 + Math.cos(t * 0.04 + i * 2) * 6;
-          ctx.beginPath();
-          ctx.arc(rx, wfBottom, rr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 手前のシダ植物の葉（左右から揺れるフレーム）
-        ctx.fillStyle = '#14532d';
-        for (let i = 0; i < 7; i++) {
-          const sway = Math.sin(t * 0.02 + i) * 6;
-          ctx.beginPath();
-          ctx.ellipse(25 + i * 24, h - 18, 28, 10, -0.4 + sway * 0.01, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.beginPath();
-          ctx.ellipse(w - 25 - i * 24, h - 18, 28, 10, 0.4 - sway * 0.01, 0, Math.PI * 2);
-          ctx.fill();
-        }
-
-        // 舞い上がる森の光の粒
-        particles.forEach(p => {
-          p.y -= p.vy * 0.5;
-          p.x += Math.sin(t * 0.02 + p.phase) * 0.4;
-          if (p.y < 0) { p.y = h; p.x = Math.random() * w; }
-          ctx.fillStyle = 'rgba(167, 243, 208, 0.65)';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      function drawGoldenSkyCastle(t) {
-        // 黄金の天空空グラデーション
-        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
-        skyGrad.addColorStop(0, '#1e3a8a');
-        skyGrad.addColorStop(0.45, '#3b82f6');
-        skyGrad.addColorStop(0.75, '#f59e0b');
-        skyGrad.addColorStop(1, '#fef3c7');
-        ctx.fillStyle = skyGrad;
-        ctx.fillRect(0, 0, w, h);
-
-        // 奥の巨大な入道雲
-        ctx.fillStyle = 'rgba(255, 251, 235, 0.55)';
-        ctx.beginPath();
-        ctx.arc(w * 0.25, h * 0.32, 95, 0, Math.PI * 2);
-        ctx.arc(w * 0.34, h * 0.24, 75, 0, Math.PI * 2);
-        ctx.arc(w * 0.75, h * 0.36, 85, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 黄金の天空城（多数の尖塔を持つゴシック黄金宮殿）
-        const cx = w * 0.5;
-        const baseY = h * 0.68;
-
-        const goldGrad = ctx.createLinearGradient(cx - 110, baseY - 260, cx + 110, baseY);
-        goldGrad.addColorStop(0, '#fef08a');
-        goldGrad.addColorStop(0.45, '#f59e0b');
-        goldGrad.addColorStop(1, '#78350f');
-
-        ctx.fillStyle = goldGrad;
-        ctx.strokeStyle = '#fef9c3';
-        ctx.lineWidth = 1.5;
-
-        // 中央の主塔と尖塔
-        ctx.beginPath();
-        ctx.moveTo(cx - 28, baseY);
-        ctx.lineTo(cx - 22, baseY - 170);
-        ctx.lineTo(cx, baseY - 265);
-        ctx.lineTo(cx + 22, baseY - 170);
-        ctx.lineTo(cx + 28, baseY);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-
-        // 左右の副塔群
-        const towers = [
-          { dx: -52, w: 18, h: 195 },
-          { dx: 52, w: 18, h: 195 },
-          { dx: -86, w: 15, h: 150 },
-          { dx: 86, w: 15, h: 150 },
-          { dx: -115, w: 12, h: 115 },
-          { dx: 115, w: 12, h: 115 }
-        ];
-        towers.forEach(tw => {
-          ctx.beginPath();
-          ctx.moveTo(cx + tw.dx - tw.w, baseY);
-          ctx.lineTo(cx + tw.dx - tw.w * 0.7, baseY - tw.h * 0.68);
-          ctx.lineTo(cx + tw.dx, baseY - tw.h);
-          ctx.lineTo(cx + tw.dx + tw.w * 0.7, baseY - tw.h * 0.68);
-          ctx.lineTo(cx + tw.dx + tw.w, baseY);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-        });
-
-        // 尖塔頂上の輝き（スターバースト）
-        const pulse = 1 + Math.sin(t * 0.08) * 0.25;
-        ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(cx, baseY - 265, 5 * pulse, 0, Math.PI * 2);
-        ctx.fill();
-
-        // 城の窓の黄金発光
-        ctx.fillStyle = '#fef08a';
-        for (let row = 0; row < 5; row++) {
-          for (let col = -2; col <= 2; col++) {
-            ctx.fillRect(cx + col * 18 - 2, baseY - 40 - row * 24, 4, 9);
-          }
-        }
-
-        // 手前を流れるモコモコの黄金雲海
-        for (let layer = 0; layer < 2; layer++) {
-          const yOff = baseY + layer * 45;
-          ctx.fillStyle = layer === 0 ? 'rgba(255, 251, 235, 0.88)' : 'rgba(253, 230, 138, 0.95)';
-          for (let i = -1; i <= 8; i++) {
-            const cloudX = ((i * (w / 6) + t * (0.25 + layer * 0.15)) % (w + 160)) - 80;
-            ctx.beginPath();
-            ctx.arc(cloudX, yOff, 58 + layer * 14, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillRect(0, yOff, w, h - yOff);
-        }
-
-        // 天空に舞う聖なる光の粒子
-        particles.forEach(p => {
-          p.y -= p.vy * 0.7;
-          if (p.y < 0) { p.y = h; p.x = Math.random() * w; }
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.85)';
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, p.r * 0.9, 0, Math.PI * 2);
-          ctx.fill();
-        });
-      }
-
-      function drawOtherThemes(theme, t) {
-        const grad = ctx.createLinearGradient(0, 0, 0, h);
-        if (theme === 'ocean') {
-          grad.addColorStop(0, '#0284c7');
-          grad.addColorStop(0.5, '#0369a1');
-          grad.addColorStop(1, '#082f49');
-        } else if (theme === 'sakura') {
-          grad.addColorStop(0, '#38bdf8');
-          grad.addColorStop(0.55, '#fbcfe8');
-          grad.addColorStop(1, '#831843');
-        } else if (theme === 'galaxy') {
-          grad.addColorStop(0, '#090d16');
-          grad.addColorStop(0.5, '#312e81');
-          grad.addColorStop(1, '#1e1b4b');
-        } else {
-          // 紅蓮の龍神殿
-          grad.addColorStop(0, '#450a0a');
-          grad.addColorStop(0.6, '#991b1b');
-          grad.addColorStop(1, '#ea580c');
-        }
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, w, h);
-
-        if (theme === 'ocean') {
-          // 海面からの光の筋（ゴッドレイ）
-          ctx.fillStyle = 'rgba(186, 230, 253, 0.16)';
-          for (let i = 0; i < 4; i++) {
-            const shift = Math.sin(t * 0.015 + i) * 25;
-            ctx.beginPath();
-            ctx.moveTo(w * (0.2 + i * 0.2), 0);
-            ctx.lineTo(w * (0.3 + i * 0.2), 0);
-            ctx.lineTo(w * (0.45 + i * 0.2) + shift, h);
-            ctx.lineTo(w * (0.1 + i * 0.2) + shift, h);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-
-        particles.forEach(p => {
-          if (theme === 'sakura') {
-            p.y += p.vy * 0.9;
-            p.x += Math.sin(t * 0.03 + p.phase) * 1.1;
-            if (p.y > h) { p.y = -10; p.x = Math.random() * w; }
-            ctx.fillStyle = 'rgba(255, 228, 230, 0.85)';
-            ctx.beginPath();
-            ctx.ellipse(p.x, p.y, p.r * 1.6, p.r * 0.9, p.phase + t * 0.02, 0, Math.PI * 2);
-            ctx.fill();
-          } else {
-            p.y -= p.vy;
-            p.x += p.vx;
-            if (p.y < 0) { p.y = h; p.x = Math.random() * w; }
-            ctx.fillStyle = theme === 'dragon_temple' ? 'rgba(251, 191, 36, 0.8)' : 'rgba(255, 255, 255, 0.55)';
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-            ctx.fill();
-          }
-        });
-      }
-
-      function animate() {
-        tick++;
-        const user = getCurrentUser();
-        const theme = user ? user.bgTheme : 'stream';
-
-        ctx.clearRect(0, 0, w, h);
-
-        if (theme === 'stream') {
-          drawMossyStream(tick);
-        } else if (theme === 'skyline') {
-          drawGoldenSkyCastle(tick);
-        } else {
-          drawOtherThemes(theme, tick);
-        }
-
-        requestAnimationFrame(animate);
-      }
-
-      animate();
-    }
-  </script>
+<!-- 全画面アニメーション背景キャンバス -->
+<canvas id="bg-canvas"></canvas>
+
+<!-- トースト通知 -->
+<div id="toast"></div>
+
+<!-- タイトル＆アカウント選択画面 -->
+<div id="title-screen">
+<div class="title-logo">⚔️ Quest &amp; Partner</div>
+<div class="title-sub">集中タイマーでタスクを討伐し、最強の相棒を育てよう！</div>
+
+<div class="title-card">
+<div style="font-weight:800; margin-bottom:10px; font-size:15px;">👤 プレイヤー選択</div>
+<div id="account-list"></div>
+
+<div style="margin-top:14px; border-top:1px solid rgba(255,255,255,0.22); padding-top:14px;">
+<div style="font-size:13px; font-weight:bold; margin-bottom:8px;">＋ 新規プレイヤー作成</div>
+<input type="text" id="new-user-name" placeholder="プレイヤー名を入力 (例: りく、なおき、さく)" style="margin-bottom:8px;">
+<select id="new-user-route" style="margin-bottom:8px;">
+<option value="dragon">🐉 紅蓮ドラゴンルート（ベビードラゴン→創世の紅蓮神龍王）</option>
+<option value="spirit">🐱 もふもふ精霊ルート（ひだまり子ネコ→銀河の守護神獣）</option>
+<option value="mecha">🤖 メカロボルート（おそうじミニロボ→超次元コスモ機神）</option>
+<option value="custom">🎨 オリジナルキャラ作成ルート</option>
+</select>
+<label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:10px; cursor:pointer; background:rgba(255,255,255,0.14); padding:8px 10px; border-radius:10px;">
+<input type="checkbox" id="new-user-notif" checked style="width:18px; height:18px; margin:0;">
+<span>🔔 未達成クエストの定期通知をONにする</span>
+</label>
+<button class="btn-start-main" style="width:100%;" onclick="createAccount()">冒険をはじめる！</button>
+</div>
+
+<div class="sound-toggle-row">
+<button id="title-bgm-btn" class="sound-pill active" onclick="toggleAudioSetting('bgm')">🎵 BGM: ON</button>
+<button id="title-se-btn" class="sound-pill active" onclick="toggleAudioSetting('se')">🔊 効果音: ON</button>
+</div>
+</div>
+</div>
+
+<!-- やってないことリマインダーバー -->
+<div id="reminder-banner">
+<span id="reminder-text">⚠️ 未達成クエストが残っています！</span>
+<button onclick="quickStartFirstPending()">⚡ 今すぐ開始</button>
+</div>
+
+<!-- ヘッダー -->
+<header>
+<div class="header-user">
+<span id="hdr-avatar-mini">🐉</span>
+<span id="hdr-username">プレイヤー</span>
+</div>
+<div style="display:flex; align-items:center; gap:8px;">
+<span class="coin-badge">🪙 <span id="hdr-coins">0</span></span>
+<button style="background:#f3f4f6; padding:6px 10px; font-size:12px;" onclick="returnToTitle()">切替</button>
+</div>
+</header>
+
+<div class="container">
+
+<!-- TAB 1: ホーム（相棒＆タイマー＆クイック開始） -->
+<div id="tab-home" class="tab-view active">
+<!-- 相棒ステージ -->
+<div style="margin-bottom:14px;">
+<div class="partner-stage" id="partner-stage">
+<div style="display:flex; justify-content:space-between; align-items:center; font-size:12px; font-weight:bold;">
+<span id="partner-route-badge" style="background:var(--partner-color); color:#fff; padding:3px 10px; border-radius:99px;">ドラゴンルート</span>
+<span>Lv.<span id="partner-lv">1</span> / 形態 <span id="partner-stage-num">1</span>/4</span>
+</div>
+
+<div class="avatar-wrapper idle-bob" id="avatar-wrapper"></div>
+
+<div style="font-size:18px; font-weight:900; text-shadow:0 2px 8px rgba(0,0,0,0.6);" id="partner-name">紅蓮のベビードラゴン</div>
+<div class="speech-bubble" id="partner-speech">「今日も灼熱の集中力で突き進もうぜ！」</div>
+
+<div style="display:flex; justify-content:space-between; font-size:11px; font-weight:bold;">
+<span>EXP: <span id="partner-exp">0</span> / <span id="partner-next-exp">100</span></span>
+<span id="partner-status-tag">待機中</span>
+</div>
+<div class="exp-bar-bg"><div class="exp-bar-fill" id="partner-exp-bar"></div></div>
+
+<!-- 育成アイテム使用 -->
+<div class="item-grid">
+<button class="item-btn" id="use-potechi" onclick="useItem('potechi')">
+<span>🥔 ポテチ (+30EXP)</span>
+<strong id="inv-potechi">所持: 0</strong>
+</button>
+<button class="item-btn" id="use-elixir" onclick="useItem('elixir')">
+<span>🧪 幻の薬 (+120EXP)</span>
+<strong id="inv-elixir">所持: 0</strong>
+</button>
+<button class="item-btn" id="use-switch5" onclick="useItem('switch5')">
+<span>🎮 Switch５ (+350EXP)</span>
+<strong id="inv-switch5">所持: 0</strong>
+</button>
+</div>
+</div>
+</div>
+
+<!-- 集中タイマー -->
+<div class="timer-box">
+<div style="font-size:12px; color:#fbbf24; font-weight:bold;">⏱️ 集中バトルタイマー</div>
+<div class="timer-task-label" id="timer-current-task">クエストを選択してスタート！</div>
+<div class="timer-digits" id="timer-display">25:00</div>
+<div style="font-size:11px; color:#9ca3af; margin-bottom:10px;">
+長時間集中するほど報酬アップ！（60分・90分・120分以上で豪華アイテム複数セット！）
+</div>
+<div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap;">
+<button id="btn-timer-toggle" style="background:#10b981; color:#fff; padding:10px 20px; font-size:14px;" onclick="toggleTimer()">▶ スタート</button>
+<button style="background:#374151; color:#fff; padding:10px 14px; font-size:13px;" onclick="resetTimer()">↺ リセット</button>
+<button id="btn-bgm-mini" style="background:#4f46e5; color:#fff; padding:10px 14px; font-size:13px;" onclick="toggleAudioSetting('bgm')">🎵 BGM</button>
+</div>
+</div>
+
+<!-- ワンタップ即時スタート＆履歴 -->
+<div class="card">
+<div class="card-title">
+<span>⚡ ワンタップ即スタート</span>
+<span style="font-size:11px; color:var(--text-sub);">タップで即作成＆タイマー始動</span>
+</div>
+<div class="quick-cats">
+<button class="quick-cat-btn" onclick="quickCategoryStart('📚 集中勉強', 25)"><span>📚</span><span>勉強 25分</span></button>
+<button class="quick-cat-btn" onclick="quickCategoryStart('💪 筋トレ・運動', 15)"><span>💪</span><span>運動 15分</span></button>
+<button class="quick-cat-btn" onclick="quickCategoryStart('🧹 部屋・机の片付け', 10)"><span>🧹</span><span>片付け 10分</span></button>
+<button class="quick-cat-btn" onclick="quickCategoryStart('🔥 ガチ作業タイム', 60)"><span>🔥</span><span>ガチ 60分</span></button>
+</div>
+
+<div style="font-size:11px; font-weight:bold; color:var(--text-sub); margin-bottom:4px;">🕒 よくやるタスク履歴（タップで再挑戦）</div>
+<div class="history-chips" id="task-history-chips"></div>
+</div>
+
+<!-- 未達成クエスト一覧 -->
+<div class="card">
+<div class="card-title">
+<span>📋 未達成クエスト一覧</span>
+<span id="pending-count-badge" style="font-size:12px; color:var(--primary);">0件</span>
+</div>
+<div id="quest-list-home"></div>
+</div>
+</div>
+
+<!-- TAB 2: クエスト作成・スケジュール -->
+<div id="tab-quests" class="tab-view">
+<div class="card">
+<div class="card-title">
+<span>📝 新規クエスト＆継続スケジュール作成</span>
+</div>
+<div style="display:grid; gap:8px;">
+<div style="display:flex; gap:6px;">
+<input type="text" id="quest-title-input" placeholder="クエスト名 (例: 英単語50個、ランニング)">
+<select id="quest-min-input" style="width:120px;" onchange="updateQuestRewardPreview()">
+<option value="1">1分(試)</option>
+<option value="10">10分</option>
+<option value="15">15分</option>
+<option value="25" selected>25分</option>
+<option value="45">45分</option>
+<option value="60">60分(1h)</option>
+<option value="90">90分(1.5h)</option>
+<option value="120">120分(2h)</option>
+<option value="180">180分(3h)</option>
+</select>
+</div>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+<div>
+<label style="font-size:11px; font-weight:bold; color:var(--text-sub);">📅 実施期間</label>
+<select id="quest-period-input" style="font-size:12px; padding:8px;" onchange="toggleCustomDaysInput()">
+<option value="1">1回のみ（単発）</option>
+<option value="7">1週間（7日間）</option>
+<option value="14">2週間（14日間）</option>
+<option value="30">1ヶ月（30日間）</option>
+<option value="custom">カスタム日数指定...</option>
+</select>
+</div>
+<div>
+<label style="font-size:11px; font-weight:bold; color:var(--text-sub);">🔁 実施ペース（何日おき）</label>
+<select id="quest-interval-input" style="font-size:12px; padding:8px;" onchange="toggleCustomIntervalInput()">
+<option value="1">毎日（1日ごと）</option>
+<option value="2">1日おき（2日ごと）</option>
+<option value="3">2日おき（3日ごと）</option>
+<option value="7">毎週（7日ごと）</option>
+<option value="custom">カスタム間隔指定...</option>
+</select>
+</div>
+</div>
+<div id="quest-custom-sched-row" style="display:none; grid-template-columns:1fr 1fr; gap:6px;">
+<input type="number" id="quest-custom-days" min="1" max="365" value="10" placeholder="期間(日数)" style="font-size:12px; padding:8px;">
+<input type="number" id="quest-custom-interval" min="1" max="60" value="2" placeholder="何日ごと(例:2)" style="font-size:12px; padding:8px;">
+</div>
+<div class="reward-preview-box" id="quest-reward-preview">
+🎁 達成報酬予定: 🪙+60 / EXP+90 / 🧪幻の薬×1 + 🥔ポテチ×1
+</div>
+<button style="background:var(--primary); color:#fff; padding:12px; font-size:14px;" onclick="addCustomQuest()">＋ クエストを登録する</button>
+</div>
+</div>
+
+<div class="card">
+<div class="card-title"><span>📋 登録中のクエスト管理</span></div>
+<div id="quest-list-tab"></div>
+</div>
+</div>
+
+<!-- TAB 3: ショップ＆ごほうび券 -->
+<div id="tab-shop" class="tab-view">
+<!-- 豪華アニメーション背景ショップ -->
+<div class="card">
+<div class="card-title">
+<span>🌌 豪華アニメーション背景ショップ</span>
+<span style="font-size:11px; color:var(--text-sub);">購入後すぐ着せ替え可能</span>
+</div>
+<div id="shop-bg-list" style="display:grid; gap:8px;"></div>
+</div>
+
+<!-- キャラクター着せ替え装備ショップ -->
+<div class="card">
+<div class="card-title">
+<span>👑 相棒の装着アイテムショップ</span>
+<span style="font-size:11px; color:var(--text-sub);">相棒に直接装備できる！</span>
+</div>
+<div id="shop-acc-list" style="display:grid; gap:8px;"></div>
+</div>
+
+<!-- ごほうびサービス券 -->
+<div class="card">
+<div class="card-title">
+<span>🎟️ 自分へのごほうびサービス券</span>
+<span style="font-size:11px; color:var(--text-sub);">現実の休憩・楽しみを解禁！</span>
+</div>
+<div style="display:grid; gap:8px;">
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🍫 好きなお菓子を食べれる券</div>
+<div style="font-size:12px; color:var(--text-sub);">頑張った自分にお気に入りのおやつを許可！</div>
+</div>
+<button style="background:#ec4899; color:#fff; padding:8px 12px;" onclick="buyVoucher('snack', '🍫 好きなお菓子を食べれる券', 80)">🪙 80</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">📱 スマホ・動画30分見放題券</div>
+<div style="font-size:12px; color:var(--text-sub);">罪悪感ゼロで動画やSNSを楽しめる券</div>
+</div>
+<button style="background:#ec4899; color:#fff; padding:8px 12px;" onclick="buyVoucher('video30', '📱 スマホ・動画30分見放題券', 120)">🪙 120</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🎮 ゲーム1時間フリーパス券</div>
+<div style="font-size:12px; color:var(--text-sub);">思いっきりゲームで遊んでリフレッシュ！</div>
+</div>
+<button style="background:#ec4899; color:#fff; padding:8px 12px;" onclick="buyVoucher('game60', '🎮 ゲーム1時間フリーパス券', 200)">🪙 200</button>
+</div>
+<div style="display:flex; gap:6px; margin-top:4px;">
+<input type="text" id="custom-voucher-name" placeholder="オリジナルサービス券名 (例: ラーメン解禁券)">
+<button style="background:#8b5cf6; color:#fff; padding:0 12px; white-space:nowrap; font-size:12px;" onclick="buyCustomVoucher()">🪙150で作成</button>
+</div>
+</div>
+
+<div style="font-size:12px; font-weight:bold; margin:14px 0 6px; color:#b45309;">🎒 所持中のサービス券（タップで使用）</div>
+<div id="voucher-inventory-list"></div>
+</div>
+
+<!-- 育成アイテムショップ -->
+<div class="card">
+<div class="card-title">🛒 育成アイテムショップ</div>
+<div style="display:grid; gap:8px;">
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🥔 サクサクポテチ (+30 EXP)</div>
+<div style="font-size:12px; color:var(--text-sub);">手軽なおやつで相棒が喜ぶ</div>
+</div>
+<button style="background:#f59e0b; color:#fff; padding:8px 14px;" onclick="buyItem('potechi', 30)">🪙 30</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🧪 幻の薬 (+120 EXP)</div>
+<div style="font-size:12px; color:var(--text-sub);">一気にレベルアップの秘薬</div>
+</div>
+<button style="background:#f59e0b; color:#fff; padding:8px 14px;" onclick="buyItem('elixir', 100)">🪙 100</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🎮 最新ゲーム機 Switch５ (+350 EXP)</div>
+<div style="font-size:12px; color:var(--text-sub);">相棒のテンション最高潮！</div>
+</div>
+<button style="background:#f59e0b; color:#fff; padding:8px 14px;" onclick="buyItem('switch5', 250)">🪙 250</button>
+</div>
+</div>
+</div>
+
+<!-- 招待コード＆特典コード -->
+<div class="card">
+<div class="card-title">🎁 友達招待＆特典コード</div>
+<div style="background:#f3f4f6; padding:10px; border-radius:10px; font-size:13px; margin-bottom:10px;">
+あなたの招待コード: <strong id="my-invite-code" style="color:var(--primary); font-size:15px;">QP-0000</strong>
+<button style="background:#e5e7eb; padding:4px 8px; font-size:11px; margin-left:6px;" onclick="copyInviteCode()">コピー</button>
+</div>
+<div style="display:flex; gap:6px;">
+<input type="text" id="promo-code-input" placeholder="コードを入力 (友達コード or DEV777)">
+<button style="background:var(--primary); color:#fff; padding:0 16px; white-space:nowrap;" onclick="redeemCode()">適用</button>
+</div>
+</div>
+</div>
+
+<!-- TAB 4: 記録・グラフ -->
+<div id="tab-stats" class="tab-view">
+<div class="card">
+<div class="card-title">📊 週間集中データ</div>
+<div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; text-align:center; margin-bottom:14px;">
+<div style="background:#eef2ff; padding:10px; border-radius:12px;">
+<div style="font-size:11px; color:var(--text-sub);">累計集中時間</div>
+<div style="font-size:18px; font-weight:900; color:var(--primary);" id="stat-total-min">0分</div>
+</div>
+<div style="background:#ecfdf5; padding:10px; border-radius:12px;">
+<div style="font-size:11px; color:var(--text-sub);">達成クエスト</div>
+<div style="font-size:18px; font-weight:900; color:var(--success);" id="stat-total-quests">0件</div>
+</div>
+<div style="background:#fffbeb; padding:10px; border-radius:12px;">
+<div style="font-size:11px; color:var(--text-sub);">現在のLv</div>
+<div style="font-size:18px; font-weight:900; color:var(--accent);" id="stat-lv">Lv.1</div>
+</div>
+</div>
+<div style="font-size:12px; font-weight:bold; margin-bottom:6px;">過去7日間の集中分数</div>
+<div class="chart-bars" id="weekly-chart"></div>
+</div>
+</div>
+
+<!-- TAB 5: きせかえ＆設定 -->
+<div id="tab-custom" class="tab-view">
+<!-- アニメーション背景きせかえ -->
+<div class="card">
+<div class="card-title">
+<span>🖼️ アニメーション背景きせかえ</span>
+<span style="font-size:11px; color:var(--text-sub);">すべて動く背景！</span>
+</div>
+<div class="grid-2col" id="bg-wardrobe-grid"></div>
+</div>
+
+<!-- 相棒の装着アイテムきせかえ -->
+<div class="card">
+<div class="card-title">
+<span>👑 相棒の装着アイテム（複数装備OK）</span>
+<span style="font-size:11px; color:var(--text-sub);">ショップで購入して装備！</span>
+</div>
+<div class="grid-2col" id="acc-wardrobe-grid"></div>
+</div>
+
+<!-- 育成ルート切替 -->
+<div class="card">
+<div class="card-title">🔄 育成ルートの切り替え</div>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+<button style="background:#fee2e2; color:#991b1b; padding:12px;" onclick="switchRoute('dragon')">🐉 紅蓮ドラゴン</button>
+<button style="background:#fce7f3; color:#9d174d; padding:12px;" onclick="switchRoute('spirit')">🐱 もふもふ精霊</button>
+<button style="background:#e0f2fe; color:#075985; padding:12px;" onclick="switchRoute('mecha')">🤖 メカロボルート</button>
+<button style="background:#d1fae5; color:#065f46; padding:12px;" onclick="switchRoute('custom')">🎨 オリジナルキャラ</button>
+</div>
+</div>
+
+<!-- オリキャラ詳細エディタ -->
+<div class="card">
+<div class="card-title">🎨 オリジナルキャラクター詳細設定</div>
+<div style="display:grid; gap:10px;">
+<div>
+<label style="font-size:12px; font-weight:bold;">種族・ルート名</label>
+<input type="text" id="cust-route-name" placeholder="例: フェニックス育成ルート">
+</div>
+<div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+<div>
+<label style="font-size:12px; font-weight:bold;">シンボル絵文字</label>
+<input type="text" id="cust-emoji" placeholder="例: 🦊" maxlength="4">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">テーマカラー</label>
+<input type="color" id="cust-color" value="#10b981" style="height:42px; padding:4px;">
+</div>
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">第1形態の名前 (Lv.1〜)</label>
+<input type="text" id="cust-s1" placeholder="例: チビキツネ">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">第2形態の名前 (Lv.5〜)</label>
+<input type="text" id="cust-s2" placeholder="例: 炎尾の狐">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">第3形態の名前 (Lv.10〜)</label>
+<input type="text" id="cust-s3" placeholder="例: 天狐の守護者">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">第4形態（最終進化）の名前 (Lv.15〜)</label>
+<input type="text" id="cust-s4" placeholder="例: 創世の九尾神">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">応援セリフ（カンマ区切り）</label>
+<input type="text" id="cust-quotes" placeholder="例: 燃えてきたぜ！,限界を超えろ！">
+</div>
+<div>
+<label style="font-size:12px; font-weight:bold;">オリジナルイラスト画像アップロード（任意）</label>
+<input type="file" id="cust-img-file" accept="image/*" onchange="handleCustomImageUpload(event)">
+<div id="cust-img-preview" style="margin-top:8px; text-align:center;"></div>
+</div>
+<div style="display:flex; gap:8px;">
+<button style="flex:1; background:var(--success); color:#fff; padding:12px;" onclick="saveCustomCharacter(true)">保存してオリキャラに切替</button>
+<button style="background:#ef4444; color:#fff; padding:12px;" onclick="clearCustomImage()">画像削除</button>
+</div>
+</div>
+</div>
+
+<!-- サウンド・通知・アカウント削除 -->
+<div class="card">
+<div class="card-title">⚙️ サウンド・通知・アカウント管理</div>
+<div style="display:grid; gap:10px;">
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🎵 BGM（集中ループ音楽）</div>
+<div style="font-size:12px; color:var(--text-sub);">タイマー作動中にリズムBGMを再生</div>
+</div>
+<button id="set-bgm-btn" style="background:var(--success); color:#fff; padding:8px 16px;" onclick="toggleAudioSetting('bgm')">ON</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🔊 効果音（SE・レベルアップ音）</div>
+<div style="font-size:12px; color:var(--text-sub);">ボタン操作や達成時のファンファーレ</div>
+</div>
+<button id="set-se-btn" style="background:var(--success); color:#fff; padding:8px 16px;" onclick="toggleAudioSetting('se')">ON</button>
+</div>
+<div class="quest-item">
+<div>
+<div style="font-weight:bold;">🔔 未達成タスクのリマインド通知</div>
+<div style="font-size:12px; color:var(--text-sub);">タスクが残っていると定期的に通知</div>
+</div>
+<button style="background:var(--primary); color:#fff; padding:8px 14px;" onclick="requestBrowserNotification()">許可設定</button>
+</div>
+<div style="display:flex; gap:8px; margin-top:4px;">
+<button style="flex:1; background:#4f46e5; color:#fff; padding:10px;" onclick="returnToTitle()">プレイヤー選択画面へ</button>
+<button style="background:#ef4444; color:#fff; padding:10px 14px;" onclick="openDeleteAccountModal(currentUserId)">このアカウントを削除</button>
+</div>
+</div>
+</div>
+</div>
+
+</div>
+
+<!-- アカウント削除確認モーダル -->
+<div class="modal-backdrop" id="delete-modal">
+<div class="modal-box">
+<h3 style="margin-top:0; color:#dc2626;">🗑️ アカウント削除の確認</h3>
+<p id="delete-modal-text" style="font-size:14px; line-height:1.6;">
+このプレイヤーのデータを完全に削除しますか？この操作は取り消せません。
+</p>
+<div style="display:flex; gap:10px; justify-content:flex-end; margin-top:16px;">
+<button style="background:#e5e7eb; color:#374151; padding:10px 16px;" onclick="closeDeleteModal()">キャンセル</button>
+<button style="background:#dc2626; color:#fff; padding:10px 16px;" onclick="confirmDeleteAccount()">削除する</button>
+</div>
+</div>
+</div>
+
+<!-- ボトムナビゲーション（5タブ） -->
+<nav class="bottom-nav">
+<button class="nav-btn active" onclick="switchTab('home', this)"><span class="nav-icon">🏠</span><span>ホーム</span></button>
+<button class="nav-btn" onclick="switchTab('quests', this)"><span class="nav-icon">📝</span><span>クエスト</span></button>
+<button class="nav-btn" onclick="switchTab('shop', this)"><span class="nav-icon">🛒</span><span>ショップ</span></button>
+<button class="nav-btn" onclick="switchTab('stats', this)"><span class="nav-icon">📊</span><span>記録</span></button>
+<button class="nav-btn" onclick="switchTab('custom', this)"><span class="nav-icon">🎨</span><span>きせかえ</span></button>
+</nav>
+
+<script>
+/* =========================================================
+  1. マスターデータ（全アニメーション背景・装着アイテム・3大育成ルート）
+========================================================= */
+const BG_THEMES = {
+ocean:     { id: 'ocean',     name: '🌊 深海の光芒',         price: 0,   desc: '海面から差し込む光の筋・立ち昇る気泡・泳ぐウミガメ' },
+forest:    { id: 'forest',    name: '🌿 神秘の深い森林',     price: 0,   desc: '風に揺れる緑の葉・木漏れ日・舞い上がる森の精霊光' },
+sakura:    { id: 'sakura',    name: '🌸 満開の桜並木',       price: 0,   desc: '青空と桜のアーチの下で舞い散る無数の桜の花びら' },
+sunset:    { id: 'sunset',    name: '🌅 夕焼けスカイライン', price: 0,   desc: '茜色の空に流れる雲と輝く夕日のハロー' },
+galaxy:    { id: 'galaxy',    name: '🌌 銀河ネビュラ空間',   price: 300, desc: '【豪華】回転する星雲と流れ星が駆け抜ける深宇宙' },
+skycastle: { id: 'skycastle', name: '🏯 黄金の天空城',       price: 500, desc: '【超豪華】黄金の光柱・回転魔法陣・舞い昇る金色の光粒' },
+crimson:   { id: 'crimson',   name: '🐉 紅蓮の龍神殿',       price: 800, desc: '【最高峰】灼熱の炎の照り返しと激しく舞う紅蓮の火の粉' }
+};
+
+const ACCESSORIES = {
+crown:   { id: 'crown',   name: '👑 覇王の黄金クラウン',   price: 180, desc: '頭上に輝く王者の証' },
+shades:  { id: 'shades',  name: '🕶️ 伝説のグラサン',       price: 150, desc: 'どんな相棒もクールに決まる！' },
+wings:   { id: 'wings',   name: '👼 天使の聖なる翼',       price: 350, desc: '背中に広がる神々しい純白の翼' },
+aura:    { id: 'aura',    name: '🔥 覚醒の超サイヤオーラ', price: 450, desc: '全身から黄金の闘気が立ち昇る！' },
+sword:   { id: 'sword',   name: '⚔️ 竜殺しの大剣',         price: 400, desc: '右手に携える伝説の巨大な聖剣' }
+};
+
+const ROUTES = {
+dragon: {
+name: '紅蓮ドラゴンルート',
+emoji: '🐉',
+color: '#dc2626',
+stages: [
+'紅蓮のベビードラゴン',
+'ブレイズドレイク',
+'スカイワイバーン',
+'創世の紅蓮神龍王'
+],
+quotes: [
+'「今日も灼熱の集中力で突き進もうぜ！」',
+'「胸の炎が燃え上がってきた！タスクを焼き尽くそう！」',
+'「大空を支配する翼で、どんな目標も飛び越える！」',
+'「創世の神龍王の力で、限界の向こう側へ到達しよう！」'
+]
+},
+spirit: {
+name: 'もふもふ精霊ルート',
+emoji: '🐱',
+color: '#db2777',
+stages: [
+'ひだまり子ネコ',
+'スターキャット',
+'九尾の月光精霊',
+'銀河の守護神獣'
+],
+quotes: [
+'「にゃ〜ん！いっしょにコツコツがんばろうね！」',
+'「星のかけらを集めるみたいにタスクを片付けよう！」',
+'「月光の魔力で集中力がぐんぐん高まるよ！」',
+'「銀河の彼方まで、キミの努力を応援してるにゃ！」'
+]
+},
+mecha: {
+name: 'メカロボルート',
+emoji: '🤖',
+color: '#0284c7',
+stages: [
+'おそうじミニロボ',
+'ジェットサイバー',
+'アルティメットナイト',
+'超次元コスモ機神'
+],
+quotes: [
+'「ピピッ！集中モード起動、タスクをスキャンします！」',
+'「エネルギー充填完了！高速処理でクリアしよう！」',
+'「全システム絶好調！キミの集中力は最強クラスだ！」',
+'「超次元エンジン全開！不可能を可能にするぞ！」'
+]
+}
+};
+
+/* =========================================================
+  2. HTML5 Canvas 全画面アニメーション背景エンジン
+========================================================= */
+let currentBgTheme = 'ocean';
+let bgParticles = [];
+let bgAnimTime = 0;
+
+function initBgCanvas() {
+const canvas = document.getElementById('bg-canvas');
+function resize() {
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// 汎用パーティクルプール生成
+bgParticles = [];
+for (let i = 0; i < 75; i++) {
+bgParticles.push({
+x: Math.random(),
+y: Math.random(),
+r: Math.random() * 4 + 1.5,
+speedY: Math.random() * 0.002 + 0.0006,
+speedX: (Math.random() - 0.5) * 0.0012,
+phase: Math.random() * Math.PI * 2,
+rot: Math.random() * Math.PI * 2,
+rotSpeed: (Math.random() - 0.5) * 0.04
+});
+}
+
+function renderBgLoop() {
+bgAnimTime += 0.016;
+const ctx = canvas.getContext('2d');
+const w = canvas.width;
+const h = canvas.height;
+ctx.clearRect(0, 0, w, h);
+
+if (currentBgTheme === 'ocean') {
+// 🌊 深海の光芒（海底グラデーション＋光の筋＋気泡＋ウミガメシルエット）
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#38bdf8');
+grad.addColorStop(0.28, '#0284c7');
+grad.addColorStop(0.7, '#0369a1');
+grad.addColorStop(1, '#082f49');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 海面から差し込む光の筋（ゴッドレイ）
+ctx.save();
+for (let i = 0; i < 6; i++) {
+const sway = Math.sin(bgAnimTime * 0.8 + i) * 35;
+const rx = w * (0.15 + i * 0.14) + sway;
+const rayGrad = ctx.createLinearGradient(rx, 0, rx - 40, h * 0.85);
+rayGrad.addColorStop(0, 'rgba(224, 242, 254, 0.34)');
+rayGrad.addColorStop(1, 'rgba(224, 242, 254, 0)');
+ctx.fillStyle = rayGrad;
+ctx.beginPath();
+ctx.moveTo(rx - 25, 0);
+ctx.lineTo(rx + 35, 0);
+ctx.lineTo(rx + 120, h * 0.9);
+ctx.lineTo(rx - 90, h * 0.9);
+ctx.closePath();
+ctx.fill();
+}
+ctx.restore();
+
+// 泳ぐウミガメのシルエット
+const tx = ((bgAnimTime * 22) % (w + 180)) - 90;
+const ty = h * 0.42 + Math.sin(bgAnimTime * 1.4) * 16;
+ctx.save();
+ctx.translate(tx, ty);
+ctx.fillStyle = 'rgba(7, 45, 72, 0.55)';
+ctx.beginPath();
+ctx.ellipse(0, 0, 26, 14, -0.1, 0, Math.PI * 2);
+ctx.fill();
+ctx.beginPath();
+ctx.ellipse(28, -2, 8, 6, 0, 0, Math.PI * 2);
+ctx.fill();
+const flap = Math.sin(bgAnimTime * 3.5) * 8;
+ctx.beginPath();
+ctx.moveTo(6, 6);
+ctx.quadraticCurveTo(-4, 22 + flap, -16, 16 + flap);
+ctx.lineTo(-2, 4);
+ctx.fill();
+ctx.restore();
+
+// 立ち昇る気泡（バブル）
+bgParticles.forEach(p => {
+p.y -= p.speedY * 1.4;
+if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+const bx = p.x * w + Math.sin(bgAnimTime * 2 + p.phase) * 8;
+const by = p.y * h;
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+ctx.lineWidth = 1.2;
+ctx.beginPath();
+ctx.arc(bx, by, p.r, 0, Math.PI * 2);
+ctx.fill();
+ctx.stroke();
+});
+
+} else if (currentBgTheme === 'forest') {
+// 🌿 神秘の深い森林（森のグラデーション＋木漏れ日＋揺れる葉＋精霊光）
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#14532d');
+grad.addColorStop(0.5, '#166534');
+grad.addColorStop(1, '#052e16');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 木漏れ日
+for (let i = 0; i < 4; i++) {
+const sx = w * (0.2 + i * 0.22) + Math.sin(bgAnimTime * 0.6 + i) * 25;
+const sGrad = ctx.createLinearGradient(sx, 0, sx + 60, h);
+sGrad.addColorStop(0, 'rgba(254, 249, 195, 0.22)');
+sGrad.addColorStop(1, 'rgba(254, 249, 195, 0)');
+ctx.fillStyle = sGrad;
+ctx.beginPath();
+ctx.moveTo(sx - 20, 0);
+ctx.lineTo(sx + 40, 0);
+ctx.lineTo(sx + 130, h);
+ctx.lineTo(sx - 50, h);
+ctx.closePath();
+ctx.fill();
+}
+
+// 揺れるシダ・木の葉のシルエット（上下縁）
+ctx.fillStyle = 'rgba(20, 83, 45, 0.75)';
+for (let i = 0; i < 12; i++) {
+const lx = (w / 10) * i;
+const sway = Math.sin(bgAnimTime * 1.5 + i) * 10;
+ctx.beginPath();
+ctx.ellipse(lx + sway, 15, 45, 22, 0.3, 0, Math.PI * 2);
+ctx.fill();
+ctx.beginPath();
+ctx.ellipse(lx - sway, h - 10, 52, 26, -0.2, 0, Math.PI * 2);
+ctx.fill();
+}
+
+// 舞い上がる森の光の粒（ホタル・精霊）
+bgParticles.forEach(p => {
+p.y -= p.speedY * 0.7;
+p.x += Math.sin(bgAnimTime + p.phase) * 0.0008;
+if (p.y < -0.05) p.y = 1.05;
+const gx = p.x * w;
+const gy = p.y * h;
+const glow = 0.4 + Math.sin(bgAnimTime * 3 + p.phase) * 0.4;
+ctx.fillStyle = `rgba(190, 242, 100, ${Math.max(0.1, glow)})`;
+ctx.beginPath();
+ctx.arc(gx, gy, p.r * 1.2, 0, Math.PI * 2);
+ctx.fill();
+});
+
+} else if (currentBgTheme === 'sakura') {
+// 🌸 満開の桜並木（青空＋桜の雲＋舞い散る花びら）
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#60a5fa');
+grad.addColorStop(0.55, '#fbcfe8');
+grad.addColorStop(1, '#fce7f3');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 上部の満開桜のシルエット
+const treeCols = ['rgba(244, 114, 182, 0.45)', 'rgba(251, 207, 232, 0.7)'];
+for (let i = 0; i < 9; i++) {
+ctx.fillStyle = treeCols[i % 2];
+const cx = (w / 8) * i + Math.sin(bgAnimTime + i) * 6;
+ctx.beginPath();
+ctx.arc(cx, 35 + (i % 3) * 18, 65, 0, Math.PI * 2);
+ctx.fill();
+}
+
+// 舞い散る桜の花びら
+bgParticles.forEach(p => {
+p.y += p.speedY * 1.2;
+p.x += Math.sin(bgAnimTime * 1.5 + p.phase) * 0.0015 + 0.0005;
+p.rot += p.rotSpeed;
+if (p.y > 1.05) { p.y = -0.05; p.x = Math.random(); }
+if (p.x > 1.05) p.x = -0.05;
+ctx.save();
+ctx.translate(p.x * w, p.y * h);
+ctx.rotate(p.rot);
+ctx.fillStyle = 'rgba(244, 114, 182, 0.85)';
+ctx.beginPath();
+ctx.ellipse(0, 0, p.r * 1.8, p.r * 0.95, 0, 0, Math.PI * 2);
+ctx.fill();
+ctx.restore();
+});
+
+} else if (currentBgTheme === 'sunset') {
+// 🌅 夕焼けスカイライン
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#312e81');
+grad.addColorStop(0.4, '#db2777');
+grad.addColorStop(0.75, '#f97316');
+grad.addColorStop(1, '#fde047');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 夕日のハロー
+const sunR = 75 + Math.sin(bgAnimTime * 1.5) * 6;
+const sunGrad = ctx.createRadialGradient(w * 0.5, h * 0.65, 10, w * 0.5, h * 0.65, sunR * 2.2);
+sunGrad.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+sunGrad.addColorStop(0.4, 'rgba(251, 146, 60, 0.45)');
+sunGrad.addColorStop(1, 'rgba(251, 146, 60, 0)');
+ctx.fillStyle = sunGrad;
+ctx.beginPath();
+ctx.arc(w * 0.5, h * 0.65, sunR * 2.2, 0, Math.PI * 2);
+ctx.fill();
+
+// 流れる夕焼け雲
+ctx.fillStyle = 'rgba(255, 237, 213, 0.22)';
+for (let i = 0; i < 6; i++) {
+const cx = ((bgAnimTime * (10 + i * 3) + i * 180) % (w + 260)) - 130;
+const cy = h * (0.2 + i * 0.1);
+ctx.beginPath();
+ctx.ellipse(cx, cy, 90, 18, 0, 0, Math.PI * 2);
+ctx.fill();
+}
+
+} else if (currentBgTheme === 'galaxy') {
+// 🌌 銀河ネビュラ空間（回転星雲＋きらめく星＋流れ星）
+const grad = ctx.createRadialGradient(w * 0.5, h * 0.4, 20, w * 0.5, h * 0.4, Math.max(w, h));
+grad.addColorStop(0, '#312e81');
+grad.addColorStop(0.5, '#0f172a');
+grad.addColorStop(1, '#020617');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 星々
+bgParticles.forEach(p => {
+const alpha = 0.35 + Math.sin(bgAnimTime * 3.5 + p.phase) * 0.55;
+ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.1, alpha)})`;
+ctx.beginPath();
+ctx.arc(p.x * w, p.y * h, p.r * 0.7, 0, Math.PI * 2);
+ctx.fill();
+});
+
+// 流れ星
+const shootProgress = (bgAnimTime * 0.45) % 1;
+if (shootProgress < 0.35) {
+const sx = w * (0.9 - shootProgress * 2.2);
+const sy = h * (0.1 + shootProgress * 1.1);
+const sGrad = ctx.createLinearGradient(sx, sy, sx + 90, sy - 45);
+sGrad.addColorStop(0, 'rgba(255,255,255,0.95)');
+sGrad.addColorStop(1, 'rgba(255,255,255,0)');
+ctx.strokeStyle = sGrad;
+ctx.lineWidth = 2.5;
+ctx.beginPath();
+ctx.moveTo(sx, sy);
+ctx.lineTo(sx + 90, sy - 45);
+ctx.stroke();
+}
+
+} else if (currentBgTheme === 'skycastle') {
+// 🏯 黄金の天空城（黄金空＋回転魔法陣＋上昇する金粒子）
+const grad = ctx.createLinearGradient(0, 0, 0, h);
+grad.addColorStop(0, '#fef08a');
+grad.addColorStop(0.45, '#f59e0b');
+grad.addColorStop(1, '#78350f');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 背景の回転魔法陣
+ctx.save();
+ctx.translate(w * 0.5, h * 0.32);
+ctx.rotate(bgAnimTime * 0.25);
+ctx.strokeStyle = 'rgba(255, 255, 255, 0.32)';
+ctx.lineWidth = 2;
+ctx.beginPath();
+ctx.arc(0, 0, 140, 0, Math.PI * 2);
+ctx.stroke();
+ctx.strokeRect(-98, -98, 196, 196);
+ctx.rotate(Math.PI / 4);
+ctx.strokeRect(-98, -98, 196, 196);
+ctx.restore();
+
+// 舞い上がる金色の光粒
+bgParticles.forEach(p => {
+p.y -= p.speedY * 1.5;
+if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+ctx.fillStyle = 'rgba(254, 249, 195, 0.85)';
+ctx.beginPath();
+ctx.arc(p.x * w, p.y * h, p.r, 0, Math.PI * 2);
+ctx.fill();
+});
+
+} else if (currentBgTheme === 'crimson') {
+// 🐉 紅蓮の龍神殿（深紅のマグマ空＋立ち昇る火の粉）
+const grad = ctx.createRadialGradient(w * 0.5, h * 0.85, 30, w * 0.5, h * 0.5, Math.max(w, h));
+grad.addColorStop(0, '#dc2626');
+grad.addColorStop(0.5, '#7f1d1d');
+grad.addColorStop(1, '#180404');
+ctx.fillStyle = grad;
+ctx.fillRect(0, 0, w, h);
+
+// 火の粉パーティクル
+bgParticles.forEach(p => {
+p.y -= p.speedY * 2.2;
+p.x += Math.sin(bgAnimTime * 3 + p.phase) * 0.002;
+if (p.y < -0.05) { p.y = 1.05; p.x = Math.random(); }
+ctx.fillStyle = p.phase > 3 ? '#fef08a' : '#f97316';
+ctx.beginPath();
+ctx.arc(p.x * w, p.y * h, p.r * 0.9, 0, Math.PI * 2);
+ctx.fill();
+});
+}
+
+requestAnimationFrame(renderBgLoop);
+}
+requestAnimationFrame(renderBgLoop);
+}
+
+/* =========================================================
+  3. 状態管理 & localStorage
+========================================================= */
+const STORAGE_KEY = 'quest_partner_v5_accounts';
+const AUDIO_KEY = 'quest_partner_v5_audio';
+
+let accounts = {};
+let currentUserId = null;
+let pendingDeleteUserId = null;
+let audioSettings = { bgm: true, se: true };
+
+let timerSeconds = 25 * 60;
+let timerTotalSeconds = 25 * 60;
+let timerInterval = null;
+let activeQuestId = null;
+let danceFxInterval = null;
+let reminderTimer = null;
+
+function loadStorage() {
+try {
+const raw = localStorage.getItem(STORAGE_KEY);
+if (raw) accounts = JSON.parse(raw);
+const aud = localStorage.getItem(AUDIO_KEY);
+if (aud) audioSettings = JSON.parse(aud);
+} catch (e) {
+console.error(e);
+}
+}
+
+function saveAllAccounts() {
+localStorage.setItem(STORAGE_KEY, JSON.stringify(accounts));
+}
+
+function saveAudioSettings() {
+localStorage.setItem(AUDIO_KEY, JSON.stringify(audioSettings));
+}
+
+function createDefaultUser(name, route) {
+const id = 'u_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+const randCode = 'QP-' + Math.floor(1000 + Math.random() * 9000);
+return {
+id,
+name,
+route: (ROUTES[route] || route === 'custom') ? route : 'dragon',
+lv: 1,
+exp: 0,
+coins: 200,
+items: { potechi: 2, elixir: 1, switch5: 0 },
+unlockedBgs: ['ocean', 'forest', 'sakura', 'sunset'],
+activeBg: 'ocean',
+unlockedAccs: [],
+equippedAccs: [],
+vouchers: [],
+quests: [
+{ id: 'q_init_1', title: '📚 まずは15分集中テスト！', minutes: 15, periodDays: 1, intervalDays: 1, remainingRuns: 1 }
+],
+history: ['📚 集中勉強', '💪 筋トレ・運動', '🧹 部屋・机の片付け'],
+weeklyLog: {},
+totalMinutes: 0,
+totalQuests: 0,
+inviteCode: randCode,
+redeemedCodes: [],
+customChar: {
+routeName: 'フェニックス育成ルート',
+emoji: '🦊',
+color: '#10b981',
+stages: ['チビキツネ', '炎尾の狐', '天狐の守護者', '創世の九尾神'],
+quotes: ['燃えてきたぜ！', '限界を超えろ！', 'お前ならできる！'],
+imageData: ''
+}
+};
+}
+
+function ensureUserSchema(u) {
+if (!u.route || (!ROUTES[u.route] && u.route !== 'custom')) u.route = 'dragon';
+if (!u.unlockedBgs) u.unlockedBgs = ['ocean', 'forest', 'sakura', 'sunset'];
+if (!u.activeBg || !BG_THEMES[u.activeBg]) u.activeBg = 'ocean';
+if (!u.unlockedAccs) u.unlockedAccs = [];
+if (!u.equippedAccs) u.equippedAccs = [];
+if (!u.vouchers) u.vouchers = [];
+if (!u.items) u.items = { potechi: 0, elixir: 0, switch5: 0 };
+if (!u.history) u.history = [];
+if (!u.weeklyLog) u.weeklyLog = {};
+if (!u.redeemedCodes) u.redeemedCodes = [];
+if (!u.customChar) u.customChar = createDefaultUser('tmp', 'custom').customChar;
+}
+
+function getCurrentUser() {
+const u = accounts[currentUserId];
+if (u) ensureUserSchema(u);
+return u;
+}
+
+/* =========================================================
+  4. Web Audio API サウンド合成（BGM＆効果音）
+========================================================= */
+let audioCtx = null;
+let bgmLoopTimer = null;
+let bgmStep = 0;
+
+function initAudio() {
+if (!audioCtx) {
+const Ctx = window.AudioContext || window.webkitAudioContext;
+if (Ctx) audioCtx = new Ctx();
+}
+if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+}
+
+function playTone(freq, duration, type = 'sine', vol = 0.08, delay = 0) {
+if (!audioSettings.se && type !== 'bgm') return;
+if (!audioSettings.bgm && type === 'bgm') return;
+initAudio();
+if (!audioCtx) return;
+
+const osc = audioCtx.createOscillator();
+const gain = audioCtx.createGain();
+osc.type = type === 'bgm' ? 'triangle' : type;
+osc.frequency.setValueAtTime(freq, audioCtx.currentTime + delay);
+
+gain.gain.setValueAtTime(vol, audioCtx.currentTime + delay);
+gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + delay + duration);
+
+osc.connect(gain);
+gain.connect(audioCtx.destination);
+osc.start(audioCtx.currentTime + delay);
+osc.stop(audioCtx.currentTime + delay + duration);
+}
+
+function playSE(kind) {
+if (!audioSettings.se) return;
+if (kind === 'click') playTone(580, 0.08, 'sine', 0.07);
+else if (kind === 'buy') {
+playTone(523.25, 0.1, 'triangle', 0.1, 0);
+playTone(783.99, 0.18, 'triangle', 0.1, 0.08);
+} else if (kind === 'levelup') {
+[523.25, 659.25, 783.99, 1046.5].forEach((f, i) => playTone(f, 0.22, 'triangle', 0.12, i * 0.09));
+} else if (kind === 'clear') {
+[440, 554.37, 659.25, 880].forEach((f, i) => playTone(f, 0.25, 'sine', 0.12, i * 0.1));
+}
+}
+
+function startBGM() {
+stopBGM();
+if (!audioSettings.bgm) return;
+const melody = [261.63, 329.63, 392.00, 329.63, 293.66, 349.23, 440.00, 349.23];
+bgmStep = 0;
+bgmLoopTimer = setInterval(() => {
+if (!audioSettings.bgm || !timerInterval) return;
+playTone(melody[bgmStep % melody.length], 0.22, 'bgm', 0.045);
+bgmStep++;
+}, 420);
+}
+
+function stopBGM() {
+if (bgmLoopTimer) {
+clearInterval(bgmLoopTimer);
+bgmLoopTimer = null;
+}
+}
+
+function toggleAudioSetting(key) {
+audioSettings[key] = !audioSettings[key];
+saveAudioSettings();
+updateAudioButtonsUI();
+if (key === 'bgm') {
+if (audioSettings.bgm && timerInterval) startBGM();
+else stopBGM();
+}
+playSE('click');
+}
+
+function updateAudioButtonsUI() {
+const tBgm = document.getElementById('title-bgm-btn');
+const tSe = document.getElementById('title-se-btn');
+if (tBgm) {
+tBgm.textContent = `🎵 BGM: ${audioSettings.bgm ? 'ON' : 'OFF'}`;
+tBgm.classList.toggle('active', audioSettings.bgm);
+}
+if (tSe) {
+tSe.textContent = `🔊 効果音: ${audioSettings.se ? 'ON' : 'OFF'}`;
+tSe.classList.toggle('active', audioSettings.se);
+}
+const sBgm = document.getElementById('set-bgm-btn');
+const sSe = document.getElementById('set-se-btn');
+if (sBgm) {
+sBgm.textContent = audioSettings.bgm ? 'ON' : 'OFF';
+sBgm.style.background = audioSettings.bgm ? 'var(--success)' : '#9ca3af';
+}
+if (sSe) {
+sSe.textContent = audioSettings.se ? 'ON' : 'OFF';
+sSe.style.background = audioSettings.se ? 'var(--success)' : '#9ca3af';
+}
+}
+
+/* =========================================================
+  5. アカウント作成・ログイン・削除モーダル
+========================================================= */
+function renderAccountList() {
+const listEl = document.getElementById('account-list');
+const ids = Object.keys(accounts);
+if (ids.length === 0) {
+listEl.innerHTML = `<div style="font-size:13px; color:#e0e7ff; text-align:center; padding:10px;">まだプレイヤーがいません。下から新規作成してね！</div>`;
+return;
+}
+listEl.innerHTML = ids.map(id => {
+const u = accounts[id];
+ensureUserSchema(u);
+const rName = u.route === 'custom' ? (u.customChar.routeName || 'オリジナル') : ROUTES[u.route].name;
+const emoji = u.route === 'custom' ? (u.customChar.emoji || '🎨') : ROUTES[u.route].emoji;
+return `
+     <div class="account-item">
+       <div style="flex:1; cursor:pointer;" onclick="loginAccount('${id}')">
+         <div style="font-weight:900; font-size:15px;">${emoji} ${escapeHtml(u.name)} <span style="font-size:12px; color:#4f46e5;">Lv.${u.lv}</span></div>
+         <div style="font-size:11px; color:#6b7280;">${escapeHtml(rName)} / 🪙${u.coins}</div>
+       </div>
+       <button style="background:#4f46e5; color:#fff; padding:7px 12px; font-size:12px;" onclick="loginAccount('${id}')">選択</button>
+       <button style="background:#fee2e2; color:#dc2626; padding:7px 10px; font-size:13px;" title="アカウント削除" onclick="openDeleteAccountModal('${id}')">🗑️</button>
+     </div>
+   `;
+}).join('');
+}
+
+function createAccount() {
+const name = document.getElementById('new-user-name').value.trim() || 'りく';
+const route = document.getElementById('new-user-route').value;
+const wantNotif = document.getElementById('new-user-notif')?.checked;
+const user = createDefaultUser(name, route);
+accounts[user.id] = user;
+saveAllAccounts();
+document.getElementById('new-user-name').value = '';
+loginAccount(user.id);
+if (wantNotif) requestBrowserNotification();
+}
+
+function loginAccount(id) {
+if (!accounts[id]) return;
+currentUserId = id;
+ensureUserSchema(accounts[id]);
+document.getElementById('title-screen').style.display = 'none';
+playSE('click');
+refreshAllUI();
+startReminderLoop();
+}
+
+function returnToTitle() {
+pauseTimer();
+renderAccountList();
+document.getElementById('title-screen').style.display = 'flex';
+}
+
+function openDeleteAccountModal(id) {
+if (!id || !accounts[id]) return;
+pendingDeleteUserId = id;
+const target = accounts[id];
+document.getElementById('delete-modal-text').textContent =
+`プレイヤー「${target.name} (Lv.${target.lv})」のセーブデータを完全に削除しますか？この操作は元に戻せません。`;
+document.getElementById('delete-modal').classList.add('open');
+}
+
+function closeDeleteModal() {
+pendingDeleteUserId = null;
+document.getElementById('delete-modal').classList.remove('open');
+}
+
+function confirmDeleteAccount() {
+if (!pendingDeleteUserId || !accounts[pendingDeleteUserId]) {
+closeDeleteModal();
+return;
+}
+const deletedName = accounts[pendingDeleteUserId].name;
+const wasCurrent = (pendingDeleteUserId === currentUserId);
+delete accounts[pendingDeleteUserId];
+saveAllAccounts();
+closeDeleteModal();
+showToast(`🗑️ 「${deletedName}」のデータを削除しました`);
+
+const remainingIds = Object.keys(accounts);
+if (wasCurrent) {
+pauseTimer();
+if (remainingIds.length > 0) {
+currentUserId = remainingIds[0];
+refreshAllUI();
+} else {
+currentUserId = null;
+currentBgTheme = 'ocean';
+renderAccountList();
+document.getElementById('title-screen').style.display = 'flex';
+}
+} else {
+renderAccountList();
+}
+}
+
+/* =========================================================
+  6. 高精細相棒イラストSVG（グラデーション・陰影・発光・装備レイヤー）
+========================================================= */
+function buildHighQualityPartnerSVG(u, stageIdx) {
+const accs = u.equippedAccs || [];
+const hasAura = accs.includes('aura');
+const hasWings = accs.includes('wings');
+const hasCrown = accs.includes('crown');
+const hasShades = accs.includes('shades');
+const hasSword = accs.includes('sword');
+
+// 背面装備（覚醒オーラ・天使の翼）
+let backAccSVG = '';
+if (hasAura) {
+backAccSVG += `
+     <g class="aura-spin">
+       <circle cx="100" cy="105" r="84" fill="none" stroke="url(#goldAuraGrad)" stroke-width="5" stroke-dasharray="18 8"/>
+       <circle cx="100" cy="105" r="72" fill="url(#goldAuraFill)"/>
+     </g>
+   `;
+}
+if (hasWings) {
+backAccSVG += `
+     <g class="wing-flap">
+       <path d="M68,94 C14,44 4,94 28,128 C44,138 60,126 70,114 Z" fill="url(#angelWingGrad)" stroke="#94a3b8" stroke-width="2"/>
+       <path d="M132,94 C186,44 196,94 172,128 C156,138 140,126 130,114 Z" fill="url(#angelWingGrad)" stroke="#94a3b8" stroke-width="2"/>
+     </g>
+   `;
+}
+
+// 前面装備（覇王クラウン・グラサン・竜殺しの大剣）
+let frontAccSVG = '';
+if (hasCrown) {
+frontAccSVG += `
+     <g transform="translate(0, -4)">
+       <polygon points="74,36 82,13 93,28 100,8 107,28 118,13 126,36" fill="url(#goldAuraGrad)" stroke="#78350f" stroke-width="2"/>
+       <circle cx="100" cy="19" r="3.5" fill="#ef4444"/>
+       <circle cx="84" cy="24" r="2.5" fill="#38bdf8"/>
+       <circle cx="116" cy="24" r="2.5" fill="#38bdf8"/>
+     </g>
+   `;
+}
+if (hasShades) {
+frontAccSVG += `
+     <g>
+       <rect x="74" y="61" width="22" height="11" rx="3" fill="#090d16" stroke="#f59e0b" stroke-width="1.8"/>
+       <rect x="104" y="61" width="22" height="11" rx="3" fill="#090d16" stroke="#f59e0b" stroke-width="1.8"/>
+       <line x1="96" y1="65" x2="104" y2="65" stroke="#f59e0b" stroke-width="2.2"/>
+       <line x1="77" y1="64" x2="84" y2="69" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>
+       <line x1="107" y1="64" x2="114" y2="69" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>
+     </g>
+   `;
+}
+if (hasSword) {
+frontAccSVG += `
+     <g transform="translate(154, 72) rotate(16)">
+       <polygon points="0,-48 8,26 -8,26" fill="url(#bladeGrad)" stroke="#334155" stroke-width="1.8"/>
+       <line x1="0" y1="-42" x2="0" y2="23" stroke="#38bdf8" stroke-width="2.5"/>
+       <rect x="-16" y="26" width="32" height="6" rx="2" fill="#f59e0b" stroke="#78350f" stroke-width="1.5"/>
+       <rect x="-4" y="32" width="8" height="16" rx="2" fill="#78350f"/>
+     </g>
+   `;
+}
+
+let charBodySVG = '';
+
+if (u.route === 'custom' && u.customChar && u.customChar.imageData) {
+const c = u.customChar;
+const col = c.color || '#10b981';
+charBodySVG = `
+     <defs>
+       <clipPath id="customFaceClip"><circle cx="100" cy="68" r="32"/></clipPath>
+     </defs>
+     <rect x="70" y="98" width="60" height="66" rx="18" fill="${col}" stroke="#111827" stroke-width="3"/>
+     <path d="M70,110 L42,88" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
+     <path d="M130,110 L158,88" stroke="${col}" stroke-width="14" stroke-linecap="round"/>
+     <circle cx="100" cy="68" r="35" fill="#fff" stroke="${col}" stroke-width="4"/>
+     <image href="${c.imageData}" x="68" y="36" width="64" height="64" clip-path="url(#customFaceClip)" preserveAspectRatio="xMidYMid slice"/>
+   `;
+} else if (u.route === 'dragon') {
+// 🐉 高精細ダークレッド＆灼熱ブレスの紅蓮ドラゴン（進化段階で翼・角・炎が巨大化）
+const wingScale = 0.78 + stageIdx * 0.13;
+const flameBreath = stageIdx >= 1 ? `
+     <path d="M108,82 Q132,76 146,88 Q130,94 112,88 Z" fill="url(#fireBreathGrad)" opacity="0.92"/>
+   ` : '';
+const extraHorns = stageIdx >= 2 ? `
+     <path d="M84,42 Q68,14 58,20 Q72,30 80,45 Z" fill="#1f2937" stroke="#f97316" stroke-width="1.2"/>
+     <path d="M116,42 Q132,14 142,20 Q128,30 120,45 Z" fill="#1f2937" stroke="#f97316" stroke-width="1.2"/>
+   ` : '';
+charBodySVG = `
+     <!-- 迫力の蝙蝠竜翼 -->
+     <g class="wing-flap" transform="translate(100,105) scale(${wingScale}) translate(-100,-105)">
+       <path d="M72,96 C26,38 4,62 12,118 C24,104 36,108 44,122 C54,110 64,112 72,116 Z" fill="url(#dragonWingGrad)" stroke="#450a0a" stroke-width="2.5"/>
+       <path d="M128,96 C174,38 196,62 188,118 C176,104 164,108 156,122 C146,110 136,112 128,116 Z" fill="url(#dragonWingGrad)" stroke="#450a0a" stroke-width="2.5"/>
+     </g>
+     <!-- 竜の尻尾と炎の先端 -->
+     <path d="M122,148 Q166,162 178,134 Q162,142 126,138 Z" fill="url(#dragonScaleGrad)" stroke="#450a0a" stroke-width="2"/>
+     <polygon points="176,136 190,124 184,142" fill="#f97316"/>
+     <!-- 筋肉質な胴体と蛇腹の胸甲 -->
+     <ellipse cx="100" cy="130" rx="33" ry="38" fill="url(#dragonScaleGrad)" stroke="#450a0a" stroke-width="2.8"/>
+     <path d="M84,104 Q100,109 116,104 L113,156 Q100,162 87,156 Z" fill="url(#dragonBellyGrad)"/>
+     <line x1="86" y1="115" x2="114" y2="115" stroke="#92400e" stroke-width="1.8"/>
+     <line x1="85" y1="127" x2="115" y2="127" stroke="#92400e" stroke-width="1.8"/>
+     <line x1="86" y1="139" x2="114" y2="139" stroke="#92400e" stroke-width="1.8"/>
+     <!-- 鋭い爪付きの腕 -->
+     <path d="M70,114 L46,102" stroke="url(#dragonScaleGrad)" stroke-width="11" stroke-linecap="round"/>
+     <path d="M130,114 L154,102" stroke="url(#dragonScaleGrad)" stroke-width="11" stroke-linecap="round"/>
+     <!-- 竜の角 -->
+     <path d="M82,45 Q74,20 66,24 Q76,34 80,47 Z" fill="#111827"/>
+     <path d="M118,45 Q126,20 134,24 Q124,34 120,47 Z" fill="#111827"/>
+     ${extraHorns}
+     <!-- 精悍なドラゴンヘッド -->
+     <path d="M72,56 Q100,34 128,56 L124,84 Q100,98 76,84 Z" fill="url(#dragonScaleGrad)" stroke="#450a0a" stroke-width="2.8"/>
+     <!-- 発光する黄金の瞳 -->
+     <polygon points="80,64 93,68 82,71" fill="#fef08a" filter="url(#glowFilter)"/>
+     <polygon points="120,64 107,68 118,71" fill="#fef08a" filter="url(#glowFilter)"/>
+     <!-- 牙と灼熱ブレス -->
+     <path d="M84,82 Q100,91 116,82" fill="none" stroke="#fef08a" stroke-width="2.2"/>
+     <polygon points="88,83 91,90 94,84" fill="#fff"/>
+     <polygon points="112,83 109,90 106,84" fill="#fff"/>
+     ${flameBreath}
+   `;
+} else if (u.route === 'spirit') {
+// 🐱 もふもふ精霊ルート（立体ファーグラデーション＋神獣リング＋九尾）
+const tailCount = stageIdx >= 2 ? 3 : 1;
+let tailsSVG = `
+     <path d="M124,146 Q172,132 166,98" fill="none" stroke="url(#spiritFurGrad)" stroke-width="12" stroke-linecap="round"/>
+   `;
+if (tailCount === 3) {
+tailsSVG += `
+       <path d="M126,152 Q180,152 178,120" fill="none" stroke="#f472b6" stroke-width="10" stroke-linecap="round"/>
+       <path d="M76,146 Q28,132 34,98" fill="none" stroke="url(#spiritFurGrad)" stroke-width="12" stroke-linecap="round"/>
+     `;
+}
+const haloRing = stageIdx >= 1 ? `
+     <ellipse cx="100" cy="30" rx="22" ry="6" fill="none" stroke="#facc15" stroke-width="3" filter="url(#glowFilter)"/>
+   ` : '';
+charBodySVG = `
+     ${tailsSVG}
+     <ellipse cx="100" cy="132" rx="31" ry="35" fill="url(#spiritFurGrad)" stroke="#be185d" stroke-width="2.5"/>
+     <path d="M75,104 Q100,119 125,104" fill="none" stroke="#ec4899" stroke-width="8" stroke-linecap="round"/>
+     <circle cx="100" cy="113" r="6.5" fill="#38bdf8" stroke="#fff" stroke-width="1.8" filter="url(#glowFilter)"/>
+     <path d="M72,120 L50,104" stroke="url(#spiritFurGrad)" stroke-width="11" stroke-linecap="round"/>
+     <path d="M128,120 L150,104" stroke="url(#spiritFurGrad)" stroke-width="11" stroke-linecap="round"/>
+     ${haloRing}
+     <!-- 大きな精霊耳 -->
+     <polygon points="70,56 64,22 92,44" fill="url(#spiritFurGrad)" stroke="#be185d" stroke-width="2.5"/>
+     <polygon points="73,52 69,30 88,45" fill="#f472b6"/>
+     <polygon points="130,56 136,22 108,44" fill="url(#spiritFurGrad)" stroke="#be185d" stroke-width="2.5"/>
+     <polygon points="127,52 131,30 112,45" fill="#f472b6"/>
+     <!-- 顔 -->
+     <circle cx="100" cy="70" r="32" fill="url(#spiritFurGrad)" stroke="#be185d" stroke-width="2.5"/>
+     <ellipse cx="87" cy="67" rx="4.5" ry="5.5" fill="#1e1b4b"/>
+     <ellipse cx="113" cy="67" rx="4.5" ry="5.5" fill="#1e1b4b"/>
+     <circle cx="88.5" cy="65" r="2" fill="#fff"/>
+     <circle cx="114.5" cy="65" r="2" fill="#fff"/>
+     <ellipse cx="79" cy="75" rx="5" ry="3" fill="rgba(244,114,182,0.55)"/>
+     <ellipse cx="121" cy="75" rx="5" ry="3" fill="rgba(244,114,182,0.55)"/>
+     <path d="M93,79 Q97,84 100,79 Q103,84 107,79" fill="none" stroke="#831843" stroke-width="2.5" stroke-linecap="round"/>
+   `;
+} else {
+// 🤖 メカロボルート（メタリック塗装＋発光プラズマコア＋エネルギーウイング）
+const energyWings = stageIdx >= 2 ? `
+     <g class="wing-flap">
+       <polygon points="66,102 16,66 26,118 66,118" fill="rgba(56, 189, 248, 0.72)" stroke="#bae6fd" stroke-width="2"/>
+       <polygon points="134,102 184,66 174,118 134,118" fill="rgba(56, 189, 248, 0.72)" stroke="#bae6fd" stroke-width="2"/>
+     </g>
+   ` : '';
+charBodySVG = `
+     ${energyWings}
+     <rect x="52" y="102" width="14" height="44" rx="5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+     <rect x="134" y="102" width="14" height="44" rx="5" fill="#334155" stroke="#0f172a" stroke-width="2"/>
+     <polygon points="55,146 63,146 59,165" fill="#38bdf8" filter="url(#glowFilter)"/>
+     <polygon points="137,146 145,146 141,165" fill="#38bdf8" filter="url(#glowFilter)"/>
+     <!-- メタリック装甲ボディ -->
+     <rect x="67" y="100" width="66" height="64" rx="14" fill="url(#mechaMetalGrad)" stroke="#1e293b" stroke-width="2.8"/>
+     <circle cx="100" cy="130" r="14" fill="#0f172a" stroke="#38bdf8" stroke-width="2.5"/>
+     <circle cx="100" cy="130" r="8" fill="#38bdf8" filter="url(#glowFilter)"/>
+     <!-- ロボアーム -->
+     <path d="M67,114 L40,94" stroke="#475569" stroke-width="12" stroke-linecap="round"/>
+     <path d="M133,114 L160,94" stroke="#475569" stroke-width="12" stroke-linecap="round"/>
+     <!-- アンテナ -->
+     <line x1="100" y1="38" x2="100" y2="18" stroke="#64748b" stroke-width="4"/>
+     <circle cx="100" cy="16" r="6" fill="#facc15" filter="url(#glowFilter)"/>
+     <!-- ヘッド＆発光バイザー -->
+     <rect x="66" y="38" width="68" height="54" rx="15" fill="url(#mechaMetalGrad)" stroke="#1e293b" stroke-width="2.8"/>
+     <rect x="75" y="53" width="50" height="22" rx="7" fill="#020617" stroke="#38bdf8" stroke-width="1.5"/>
+     <rect x="82" y="61" width="13" height="6" rx="3" fill="#38bdf8" filter="url(#glowFilter)"/>
+     <rect x="105" y="61" width="13" height="6" rx="3" fill="#38bdf8" filter="url(#glowFilter)"/>
+   `;
+}
+
+return `
+   <svg viewBox="0 0 200 200" width="190" height="190" style="filter: drop-shadow(0 8px 14px rgba(0,0,0,0.45));">
+     <defs>
+       <filter id="glowFilter" x="-30%" y="-30%" width="160%" height="160%">
+         <feGaussianBlur stdDeviation="2.5" result="blur"/>
+         <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+       </filter>
+       <linearGradient id="dragonScaleGrad" x1="0" y1="0" x2="1" y2="1">
+         <stop offset="0%" stop-color="#ef4444"/>
+         <stop offset="55%" stop-color="#991b1b"/>
+         <stop offset="100%" stop-color="#450a0a"/>
+       </linearGradient>
+       <linearGradient id="dragonWingGrad" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0%" stop-color="#7f1d1d"/>
+         <stop offset="60%" stop-color="#dc2626"/>
+         <stop offset="100%" stop-color="#f97316"/>
+       </linearGradient>
+       <linearGradient id="dragonBellyGrad" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0%" stop-color="#fef3c7"/>
+         <stop offset="100%" stop-color="#d97706"/>
+       </linearGradient>
+       <linearGradient id="fireBreathGrad" x1="0" y1="0" x2="1" y2="0">
+         <stop offset="0%" stop-color="#fef08a"/>
+         <stop offset="50%" stop-color="#f97316"/>
+         <stop offset="100%" stop-color="rgba(220,38,38,0)"/>
+       </linearGradient>
+       <linearGradient id="spiritFurGrad" x1="0" y1="0" x2="0" y2="1">
+         <stop offset="0%" stop-color="#ffffff"/>
+         <stop offset="70%" stop-color="#fce7f3"/>
+         <stop offset="100%" stop-color="#f9a8d4"/>
+       </linearGradient>
+       <linearGradient id="mechaMetalGrad" x1="0" y1="0" x2="1" y2="1">
+         <stop offset="0%" stop-color="#f8fafc"/>
+         <stop offset="50%" stop-color="#94a3b8"/>
+         <stop offset="100%" stop-color="#334155"/>
+       </linearGradient>
+       <linearGradient id="goldAuraGrad" x1="0" y1="0" x2="1" y2="1">
+         <stop offset="0%" stop-color="#fef08a"/>
+         <stop offset="50%" stop-color="#f59e0b"/>
+         <stop offset="100%" stop-color="#b45309"/>
+       </linearGradient>
+       <radialGradient id="goldAuraFill">
+         <stop offset="0%" stop-color="rgba(250, 204, 21, 0.35)"/>
+         <stop offset="100%" stop-color="rgba(250, 204, 21, 0)"/>
+       </radialGradient>
+       <linearGradient id="angelWingGrad" x1="0" y1="0" x2="1" y2="1">
+         <stop offset="0%" stop-color="#ffffff"/>
+         <stop offset="100%" stop-color="#e2e8f0"/>
+       </linearGradient>
+       <linearGradient id="bladeGrad" x1="0" y1="0" x2="1" y2="0">
+         <stop offset="0%" stop-color="#f8fafc"/>
+         <stop offset="100%" stop-color="#94a3b8"/>
+       </linearGradient>
+     </defs>
+     ${backAccSVG}
+     ${charBodySVG}
+     ${frontAccSVG}
+   </svg>
+ `;
+}
+
+/* =========================================================
+  7. 相棒育成＆きせかえ・ショップ描画
+========================================================= */
+function getRequiredExp(lv) {
+return Math.floor(100 * Math.pow(1.25, lv - 1));
+}
+
+function getStageIndex(lv) {
+if (lv >= 15) return 3;
+if (lv >= 10) return 2;
+if (lv >= 5) return 1;
+return 0;
+}
+
+function addExpToPartner(amount) {
+const u = getCurrentUser();
+if (!u) return;
+u.exp += amount;
+let leveledUp = false;
+while (u.exp >= getRequiredExp(u.lv)) {
+u.exp -= getRequiredExp(u.lv);
+u.lv += 1;
+leveledUp = true;
+}
+saveAllAccounts();
+if (leveledUp) {
+playSE('levelup');
+showToast(`🎉 レベルアップ！ Lv.${u.lv} に到達！`);
+spawnParticle('🎉');
+spawnParticle('✨');
+}
+renderPartner();
+}
+
+function renderPartner() {
+const u = getCurrentUser();
+if (!u) return;
+const stageIdx = getStageIndex(u.lv);
+const reqExp = getRequiredExp(u.lv);
+
+let routeName = '';
+let charName = '';
+let quotes = [];
+let pColor = '#dc2626';
+
+if (u.route === 'custom') {
+routeName = u.customChar.routeName || 'オリジナルルート';
+charName = u.customChar.stages[stageIdx] || 'オリジナル相棒';
+quotes = u.customChar.quotes && u.customChar.quotes.length ? u.customChar.quotes : ['一緒に頑張ろう！'];
+pColor = u.customChar.color || '#10b981';
+} else {
+const r = ROUTES[u.route];
+routeName = r.name;
+charName = r.stages[stageIdx];
+quotes = r.quotes;
+pColor = r.color;
+}
+
+document.documentElement.style.setProperty('--partner-color', pColor);
+document.getElementById('partner-route-badge').textContent = routeName;
+document.getElementById('partner-lv').textContent = u.lv;
+document.getElementById('partner-stage-num').textContent = stageIdx + 1;
+document.getElementById('partner-name').textContent = charName;
+document.getElementById('partner-exp').textContent = u.exp;
+document.getElementById('partner-next-exp').textContent = reqExp;
+document.getElementById('partner-exp-bar').style.width = Math.min(100, (u.exp / reqExp) * 100) + '%';
+
+const qText = quotes[(u.lv + stageIdx) % quotes.length];
+document.getElementById('partner-speech').textContent = qText;
+document.getElementById('avatar-wrapper').innerHTML = buildHighQualityPartnerSVG(u, stageIdx);
+
+document.getElementById('inv-potechi').textContent = `所持: ${u.items.potechi || 0}`;
+document.getElementById('inv-elixir').textContent = `所持: ${u.items.elixir || 0}`;
+document.getElementById('inv-switch5').textContent = `所持: ${u.items.switch5 || 0}`;
+document.getElementById('use-potechi').disabled = !(u.items.potechi > 0);
+document.getElementById('use-elixir').disabled = !(u.items.elixir > 0);
+document.getElementById('use-switch5').disabled = !(u.items.switch5 > 0);
+}
+
+function useItem(type) {
+const u = getCurrentUser();
+if (!u || !u.items[type] || u.items[type] <= 0) return;
+const expMap = { potechi: 30, elixir: 120, switch5: 350 };
+const nameMap = { potechi: '🥔 ポテチ', elixir: '🧪 幻の薬', switch5: '🎮 Switch５' };
+u.items[type] -= 1;
+playSE('buy');
+showToast(`${nameMap[type]}を使用！ +${expMap[type]} EXP`);
+spawnParticle('⚡');
+addExpToPartner(expMap[type]);
+}
+
+function spawnParticle(char) {
+const wrap = document.getElementById('avatar-wrapper');
+if (!wrap) return;
+const el = document.createElement('div');
+el.className = 'fx-particle';
+el.textContent = char;
+el.style.left = (35 + Math.random() * 110) + 'px';
+el.style.top = (25 + Math.random() * 65) + 'px';
+wrap.appendChild(el);
+setTimeout(() => el.remove(), 950);
+}
+
+function equipBackground(bgId) {
+const u = getCurrentUser();
+if (!u || !u.unlockedBgs.includes(bgId)) return;
+u.activeBg = bgId;
+currentBgTheme = bgId;
+saveAllAccounts();
+renderWardrobe();
+playSE('click');
+showToast(`🖼️ 背景を「${BG_THEMES[bgId].name}」に変更しました！`);
+}
+
+function buyBackground(bgId) {
+const u = getCurrentUser();
+const item = BG_THEMES[bgId];
+if (!u || !item) return;
+if (u.unlockedBgs.includes(bgId)) {
+equipBackground(bgId);
+return;
+}
+if (u.coins < item.price) {
+showToast(`🪙 コインが足りません！（必要: ${item.price}）`);
+return;
+}
+u.coins -= item.price;
+u.unlockedBgs.push(bgId);
+u.activeBg = bgId;
+currentBgTheme = bgId;
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+showToast(`✨ 豪華背景「${item.name}」を購入＆適用しました！`);
+}
+
+function toggleAccessory(accId) {
+const u = getCurrentUser();
+if (!u || !u.unlockedAccs.includes(accId)) return;
+const idx = u.equippedAccs.indexOf(accId);
+if (idx >= 0) {
+u.equippedAccs.splice(idx, 1);
+showToast(`外しました: ${ACCESSORIES[accId].name}`);
+} else {
+u.equippedAccs.push(accId);
+showToast(`装備しました: ${ACCESSORIES[accId].name}`);
+}
+saveAllAccounts();
+renderPartner();
+renderWardrobe();
+playSE('click');
+}
+
+function buyAccessory(accId) {
+const u = getCurrentUser();
+const item = ACCESSORIES[accId];
+if (!u || !item) return;
+if (u.unlockedAccs.includes(accId)) {
+toggleAccessory(accId);
+return;
+}
+if (u.coins < item.price) {
+showToast(`🪙 コインが足りません！（必要: ${item.price}）`);
+return;
+}
+u.coins -= item.price;
+u.unlockedAccs.push(accId);
+if (!u.equippedAccs.includes(accId)) u.equippedAccs.push(accId);
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+showToast(`👑 「${item.name}」を購入＆装着しました！`);
+}
+
+function renderWardrobe() {
+const u = getCurrentUser();
+if (!u) return;
+
+document.getElementById('bg-wardrobe-grid').innerHTML = Object.values(BG_THEMES).map(bg => {
+const owned = u.unlockedBgs.includes(bg.id);
+const active = u.activeBg === bg.id;
+return `
+     <div class="select-card ${active ? 'active' : ''} ${!owned ? 'locked' : ''}">
+       <div>
+         <div style="font-weight:800; font-size:13px;">${bg.name}</div>
+         <div style="font-size:11px; color:var(--text-sub); margin-top:2px;">${bg.desc}</div>
+       </div>
+       ${owned
+         ? `<button style="background:${active ? '#10b981' : '#4f46e5'}; color:#fff; padding:6px; font-size:12px;" onclick="equipBackground('${bg.id}')">${active ? '✓ 適用中' : 'きせかえる'}</button>`
+         : `<button style="background:#f59e0b; color:#fff; padding:6px; font-size:12px;" onclick="buyBackground('${bg.id}')">🪙 ${bg.price} で解放</button>`
+       }
+     </div>
+   `;
+}).join('');
+
+document.getElementById('acc-wardrobe-grid').innerHTML = Object.values(ACCESSORIES).map(acc => {
+const owned = u.unlockedAccs.includes(acc.id);
+const equipped = u.equippedAccs.includes(acc.id);
+return `
+     <div class="select-card ${equipped ? 'active' : ''} ${!owned ? 'locked' : ''}">
+       <div>
+         <div style="font-weight:800; font-size:13px;">${acc.name}</div>
+         <div style="font-size:11px; color:var(--text-sub); margin-top:2px;">${acc.desc}</div>
+       </div>
+       ${owned
+         ? `<button style="background:${equipped ? '#10b981' : '#6366f1'}; color:#fff; padding:6px; font-size:12px;" onclick="toggleAccessory('${acc.id}')">${equipped ? '✓ 装着中（外す）' : '装着する'}</button>`
+         : `<button style="background:#f59e0b; color:#fff; padding:6px; font-size:12px;" onclick="buyAccessory('${acc.id}')">🪙 ${acc.price} で購入</button>`
+       }
+     </div>
+   `;
+}).join('');
+}
+
+function renderShopLists() {
+const u = getCurrentUser();
+if (!u) return;
+
+document.getElementById('shop-bg-list').innerHTML = Object.values(BG_THEMES)
+.filter(bg => bg.price > 0)
+.map(bg => {
+const owned = u.unlockedBgs.includes(bg.id);
+return `
+       <div class="quest-item">
+         <div>
+           <div style="font-weight:bold;">${bg.name}</div>
+           <div style="font-size:12px; color:var(--text-sub);">${bg.desc}</div>
+         </div>
+         ${owned
+           ? `<button style="background:#10b981; color:#fff; padding:8px 12px;" onclick="equipBackground('${bg.id}')">所持済・適用</button>`
+           : `<button style="background:#f59e0b; color:#fff; padding:8px 14px;" onclick="buyBackground('${bg.id}')">🪙 ${bg.price}</button>`
+         }
+       </div>
+     `;
+}).join('');
+
+document.getElementById('shop-acc-list').innerHTML = Object.values(ACCESSORIES).map(acc => {
+const owned = u.unlockedAccs.includes(acc.id);
+const equipped = u.equippedAccs.includes(acc.id);
+return `
+     <div class="quest-item">
+       <div>
+         <div style="font-weight:bold;">${acc.name}</div>
+         <div style="font-size:12px; color:var(--text-sub);">${acc.desc}</div>
+       </div>
+       ${owned
+         ? `<button style="background:${equipped ? '#10b981' : '#4f46e5'}; color:#fff; padding:8px 12px;" onclick="toggleAccessory('${acc.id}')">${equipped ? '装着中' : '装着する'}</button>`
+         : `<button style="background:#f59e0b; color:#fff; padding:8px 14px;" onclick="buyAccessory('${acc.id}')">🪙 ${acc.price}</button>`
+       }
+     </div>
+   `;
+}).join('');
+}
+
+/* =========================================================
+  8. 集中タイマー＆クエスト報酬・スケジュール管理
+========================================================= */
+function calcQuestRewards(minutes) {
+const coins = Math.max(15, Math.round(minutes * 2.4));
+const exp = Math.max(25, Math.round(minutes * 3.6));
+let potechi = 0, elixir = 0, switch5 = 0;
+
+if (minutes >= 120) {
+switch5 = Math.floor(minutes / 60);
+elixir = 2;
+potechi = 2;
+} else if (minutes >= 90) {
+switch5 = 1;
+elixir = 2;
+potechi = 1;
+} else if (minutes >= 60) {
+switch5 = 1;
+elixir = 1;
+potechi = 1;
+} else if (minutes >= 45) {
+elixir = 2;
+potechi = 1;
+} else if (minutes >= 25) {
+elixir = 1;
+potechi = 1;
+} else {
+potechi = 1;
+}
+return { coins, exp, potechi, elixir, switch5 };
+}
+
+function updateQuestRewardPreview() {
+const min = parseInt(document.getElementById('quest-min-input').value, 10) || 25;
+const r = calcQuestRewards(min);
+const parts = [];
+if (r.switch5) parts.push(`🎮Switch５×${r.switch5}`);
+if (r.elixir) parts.push(`🧪幻の薬×${r.elixir}`);
+if (r.potechi) parts.push(`🥔ポテチ×${r.potechi}`);
+document.getElementById('quest-reward-preview').textContent =
+`🎁 達成報酬予定: 🪙+${r.coins} / EXP+${r.exp} / ${parts.join(' + ')}`;
+}
+
+function toggleCustomDaysInput() {
+const p = document.getElementById('quest-period-input').value;
+const iv = document.getElementById('quest-interval-input').value;
+document.getElementById('quest-custom-sched-row').style.display =
+(p === 'custom' || iv === 'custom') ? 'grid' : 'none';
+}
+function toggleCustomIntervalInput() { toggleCustomDaysInput(); }
+
+function addCustomQuest() {
+const u = getCurrentUser();
+if (!u) return;
+const title = document.getElementById('quest-title-input').value.trim();
+if (!title) {
+showToast('⚠️ クエスト名を入力してください');
+return;
+}
+const minutes = parseInt(document.getElementById('quest-min-input').value, 10) || 25;
+const pVal = document.getElementById('quest-period-input').value;
+const ivVal = document.getElementById('quest-interval-input').value;
+
+const periodDays = pVal === 'custom' ? (parseInt(document.getElementById('quest-custom-days').value, 10) || 7) : parseInt(pVal, 10);
+const intervalDays = ivVal === 'custom' ? (parseInt(document.getElementById('quest-custom-interval').value, 10) || 1) : parseInt(ivVal, 10);
+const totalRuns = periodDays <= 1 ? 1 : Math.max(1, Math.ceil(periodDays / intervalDays));
+
+u.quests.unshift({
+id: 'q_' + Date.now(),
+title,
+minutes,
+periodDays,
+intervalDays,
+remainingRuns: totalRuns
+});
+
+if (!u.history.includes(title)) {
+u.history.unshift(title);
+if (u.history.length > 8) u.history.pop();
+}
+
+document.getElementById('quest-title-input').value = '';
+saveAllAccounts();
+renderQuests();
+renderHistoryChips();
+updateReminderBanner();
+playSE('click');
+showToast(`➕ 「${title}」を登録しました！`);
+}
+
+function quickCategoryStart(title, minutes) {
+const u = getCurrentUser();
+if (!u) return;
+const q = {
+id: 'q_' + Date.now(),
+title,
+minutes,
+periodDays: 1,
+intervalDays: 1,
+remainingRuns: 1
+};
+u.quests.unshift(q);
+if (!u.history.includes(title)) {
+u.history.unshift(title);
+if (u.history.length > 8) u.history.pop();
+}
+saveAllAccounts();
+renderQuests();
+renderHistoryChips();
+selectAndStartQuest(q.id);
+}
+
+function renderHistoryChips() {
+const u = getCurrentUser();
+if (!u) return;
+document.getElementById('task-history-chips').innerHTML = (u.history || []).map(h =>
+`<button class="history-chip" onclick="quickCategoryStart('${escapeHtml(h)}', 25)">⚡ ${escapeHtml(h)}</button>`
+).join('');
+}
+
+function renderQuests() {
+const u = getCurrentUser();
+if (!u) return;
+document.getElementById('pending-count-badge').textContent = `${u.quests.length}件`;
+
+const html = u.quests.length === 0
+? `<div style="text-align:center; color:var(--text-sub); font-size:13px; padding:14px;">🎉 未達成クエストはすべて完了！新しいクエストを追加しよう！</div>`
+: u.quests.map(q => {
+const isRunning = (q.id === activeQuestId);
+const schedLabel = q.periodDays > 1
+? `<span class="sched-badge">🔁 ${q.periodDays}日間 / ${q.intervalDays}日ごと (残${q.remainingRuns}回)</span>`
+: `<span class="sched-badge">単発</span>`;
+return `
+         <div class="quest-item ${isRunning ? 'running' : ''}">
+           <div style="flex:1;">
+             <div style="font-weight:800; font-size:14px;">${escapeHtml(q.title)}</div>
+             <div style="font-size:11px; color:var(--text-sub); margin-top:3px;">
+               ${schedLabel} ⏱️ ${q.minutes}分
+             </div>
+           </div>
+           <div class="quest-actions">
+             <button style="background:#10b981; color:#fff; padding:7px 11px; font-size:12px;" onclick="selectAndStartQuest('${q.id}')">▶ 集中</button>
+             <button style="background:#f59e0b; color:#fff; padding:7px 10px; font-size:12px;" onclick="completeQuest('${q.id}')">✓ 完了</button>
+             <button style="background:#fee2e2; color:#dc2626; padding:7px 9px; font-size:12px;" onclick="deleteQuest('${q.id}')">✕</button>
+           </div>
+         </div>
+       `;
+}).join('');
+
+document.getElementById('quest-list-home').innerHTML = html;
+document.getElementById('quest-list-tab').innerHTML = html;
+}
+
+function selectAndStartQuest(qId) {
+const u = getCurrentUser();
+if (!u) return;
+const q = u.quests.find(item => item.id === qId);
+if (!q) return;
+pauseTimer();
+activeQuestId = q.id;
+timerTotalSeconds = q.minutes * 60;
+timerSeconds = timerTotalSeconds;
+document.getElementById('timer-current-task').textContent = `⚔️ 挑戦中: ${q.title}`;
+updateTimerDisplay();
+renderQuests();
+switchTab('home', document.querySelector('.nav-btn'));
+startTimer();
+}
+
+function deleteQuest(qId) {
+const u = getCurrentUser();
+if (!u) return;
+u.quests = u.quests.filter(q => q.id !== qId);
+if (activeQuestId === qId) {
+pauseTimer();
+activeQuestId = null;
+document.getElementById('timer-current-task').textContent = 'クエストを選択してスタート！';
+}
+saveAllAccounts();
+renderQuests();
+updateReminderBanner();
+}
+
+function completeQuest(qId) {
+const u = getCurrentUser();
+if (!u) return;
+const idx = u.quests.findIndex(q => q.id === qId);
+if (idx === -1) return;
+const q = u.quests[idx];
+
+if (activeQuestId === qId) {
+pauseTimer();
+activeQuestId = null;
+document.getElementById('timer-current-task').textContent = 'クエスト達成！次の目標を選ぼう！';
+}
+
+const r = calcQuestRewards(q.minutes);
+u.coins += r.coins;
+u.items.potechi = (u.items.potechi || 0) + r.potechi;
+u.items.elixir = (u.items.elixir || 0) + r.elixir;
+u.items.switch5 = (u.items.switch5 || 0) + r.switch5;
+u.totalMinutes = (u.totalMinutes || 0) + q.minutes;
+u.totalQuests = (u.totalQuests || 0) + 1;
+
+const todayKey = new Date().toISOString().slice(0, 10);
+u.weeklyLog[todayKey] = (u.weeklyLog[todayKey] || 0) + q.minutes;
+
+if (q.remainingRuns && q.remainingRuns > 1) {
+q.remainingRuns -= 1;
+} else {
+u.quests.splice(idx, 1);
+}
+
+playSE('clear');
+showToast(`🏆 達成！ 🪙+${r.coins} / EXP+${r.exp} 獲得！`);
+addExpToPartner(r.exp);
+refreshAllUI();
+}
+
+function updateTimerDisplay() {
+const m = Math.floor(timerSeconds / 60);
+const s = timerSeconds % 60;
+document.getElementById('timer-display').textContent =
+`${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+}
+
+function toggleTimer() {
+if (timerInterval) pauseTimer();
+else startTimer();
+}
+
+function startTimer() {
+if (timerInterval) return;
+initAudio();
+document.getElementById('btn-timer-toggle').textContent = '⏸ 一時停止';
+document.getElementById('btn-timer-toggle').style.background = '#f59e0b';
+document.getElementById('partner-stage').classList.add('active-focus');
+document.getElementById('partner-status-tag').textContent = '🔥 集中応援ダンス中！';
+
+const wrap = document.getElementById('avatar-wrapper');
+wrap.classList.remove('idle-bob');
+wrap.classList.add('intense-dance');
+
+startBGM();
+danceFxInterval = setInterval(() => {
+const icons = ['🔥', '⚡', '✨', '💪', '🎵'];
+spawnParticle(icons[Math.floor(Math.random() * icons.length)]);
+}, 750);
+
+timerInterval = setInterval(() => {
+if (timerSeconds > 0) {
+timerSeconds--;
+updateTimerDisplay();
+} else {
+const finishedQuestId = activeQuestId;
+pauseTimer();
+if (finishedQuestId) {
+completeQuest(finishedQuestId);
+} else {
+const mins = Math.max(1, Math.round(timerTotalSeconds / 60));
+const r = calcQuestRewards(mins);
+const u = getCurrentUser();
+if (u) {
+u.coins += r.coins;
+u.totalMinutes += mins;
+const todayKey = new Date().toISOString().slice(0, 10);
+u.weeklyLog[todayKey] = (u.weeklyLog[todayKey] || 0) + mins;
+addExpToPartner(r.exp);
+refreshAllUI();
+}
+playSE('clear');
+showToast(`⏱️ タイマー完了！ 🪙+${r.coins} / EXP+${r.exp}`);
+}
+}
+}, 1000);
+}
+
+function pauseTimer() {
+if (timerInterval) {
+clearInterval(timerInterval);
+timerInterval = null;
+}
+if (danceFxInterval) {
+clearInterval(danceFxInterval);
+danceFxInterval = null;
+}
+stopBGM();
+document.getElementById('btn-timer-toggle').textContent = '▶ スタート';
+document.getElementById('btn-timer-toggle').style.background = '#10b981';
+document.getElementById('partner-stage').classList.remove('active-focus');
+document.getElementById('partner-status-tag').textContent = '待機中';
+
+const wrap = document.getElementById('avatar-wrapper');
+wrap.classList.remove('intense-dance');
+wrap.classList.add('idle-bob');
+}
+
+function resetTimer() {
+pauseTimer();
+timerSeconds = timerTotalSeconds;
+updateTimerDisplay();
+}
+
+/* =========================================================
+  9. ショップ・サービス券・オリキャラ・統計
+========================================================= */
+function buyItem(type, cost) {
+const u = getCurrentUser();
+if (!u) return;
+if (u.coins < cost) {
+showToast('🪙 コインが足りません！');
+return;
+}
+u.coins -= cost;
+u.items[type] = (u.items[type] || 0) + 1;
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+showToast('🛒 アイテムを購入しました！');
+}
+
+function buyVoucher(id, title, cost) {
+const u = getCurrentUser();
+if (!u) return;
+if (u.coins < cost) {
+showToast('🪙 コインが足りません！');
+return;
+}
+u.coins -= cost;
+u.vouchers.push({ uid: 'v_' + Date.now(), title });
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+showToast(`🎟️ 「${title}」を発行しました！`);
+}
+
+function buyCustomVoucher() {
+const name = document.getElementById('custom-voucher-name').value.trim();
+if (!name) {
+showToast('⚠️ サービス券の名前を入力してください');
+return;
+}
+buyVoucher('custom', '🎫 ' + name, 150);
+document.getElementById('custom-voucher-name').value = '';
+}
+
+function useVoucher(uid) {
+const u = getCurrentUser();
+if (!u) return;
+const idx = u.vouchers.findIndex(v => v.uid === uid);
+if (idx === -1) return;
+const v = u.vouchers[idx];
+u.vouchers.splice(idx, 1);
+saveAllAccounts();
+playSE('levelup');
+renderVouchers();
+showToast(`🎉 「${v.title}」を使用しました！存分に楽しんで！`);
+}
+
+function renderVouchers() {
+const u = getCurrentUser();
+if (!u) return;
+const box = document.getElementById('voucher-inventory-list');
+if (!u.vouchers || u.vouchers.length === 0) {
+box.innerHTML = `<div style="font-size:12px; color:var(--text-sub); padding:6px;">所持しているサービス券はまだありません。</div>`;
+return;
+}
+box.innerHTML = u.vouchers.map(v => `
+   <div class="ticket-card">
+     <div style="font-weight:800; font-size:13px; color:#92400e;">${escapeHtml(v.title)}</div>
+     <button style="background:#f59e0b; color:#fff; padding:6px 12px; font-size:12px;" onclick="useVoucher('${v.uid}')">使う！</button>
+   </div>
+ `).join('');
+}
+
+function copyInviteCode() {
+const code = document.getElementById('my-invite-code').textContent;
+const tmp = document.createElement('textarea');
+tmp.value = code;
+document.body.appendChild(tmp);
+tmp.select();
+document.execCommand('copy');
+document.body.removeChild(tmp);
+showToast(`📋 招待コード「${code}」をコピーしました！`);
+}
+
+function redeemCode() {
+const u = getCurrentUser();
+if (!u) return;
+const raw = document.getElementById('promo-code-input').value.trim().toUpperCase();
+if (!raw) return;
+
+if (raw === 'DEV777') {
+u.coins += 5000;
+u.items.potechi += 10;
+u.items.elixir += 10;
+u.items.switch5 += 10;
+u.unlockedBgs = Object.keys(BG_THEMES);
+u.unlockedAccs = Object.keys(ACCESSORIES);
+saveAllAccounts();
+playSE('levelup');
+refreshAllUI();
+document.getElementById('promo-code-input').value = '';
+showToast('👑 開発者コード適用！コイン5000＆全背景・全装備解放！');
+return;
+}
+
+if (raw === u.inviteCode) {
+showToast('⚠️ 自分の招待コードは入力できません');
+return;
+}
+if (u.redeemedCodes.includes(raw)) {
+showToast('⚠️ このコードは既に使用済みです');
+return;
+}
+if (raw.startsWith('QP-') && raw.length === 7) {
+u.redeemedCodes.push(raw);
+u.coins += 300;
+u.items.elixir += 1;
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+document.getElementById('promo-code-input').value = '';
+showToast('🎁 友達招待ボーナス！ 🪙+300 & 🧪幻の薬×1 獲得！');
+} else {
+showToast('❌ 無効なコードです');
+}
+}
+
+function switchRoute(route) {
+const u = getCurrentUser();
+if (!u) return;
+u.route = route;
+saveAllAccounts();
+playSE('click');
+refreshAllUI();
+showToast('🔄 育成ルートを切り替えました！');
+}
+
+function loadCustomCharForm() {
+const u = getCurrentUser();
+if (!u || !u.customChar) return;
+const c = u.customChar;
+document.getElementById('cust-route-name').value = c.routeName || '';
+document.getElementById('cust-emoji').value = c.emoji || '🦊';
+document.getElementById('cust-color').value = c.color || '#10b981';
+document.getElementById('cust-s1').value = c.stages[0] || '';
+document.getElementById('cust-s2').value = c.stages[1] || '';
+document.getElementById('cust-s3').value = c.stages[2] || '';
+document.getElementById('cust-s4').value = c.stages[3] || '';
+document.getElementById('cust-quotes').value = (c.quotes || []).join(',');
+
+const prev = document.getElementById('cust-img-preview');
+prev.innerHTML = c.imageData
+? `<img src="${c.imageData}" style="width:90px; height:90px; object-fit:cover; border-radius:50%; border:3px solid ${c.color};">`
+: '';
+}
+
+function handleCustomImageUpload(e) {
+const file = e.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = function(ev) {
+const u = getCurrentUser();
+if (!u) return;
+u.customChar.imageData = ev.target.result;
+saveAllAccounts();
+loadCustomCharForm();
+renderPartner();
+showToast('🖼️ オリジナル画像をセットしました！');
+};
+reader.readAsDataURL(file);
+}
+
+function clearCustomImage() {
+const u = getCurrentUser();
+if (!u) return;
+u.customChar.imageData = '';
+saveAllAccounts();
+loadCustomCharForm();
+renderPartner();
+showToast('🗑️ アップロード画像を削除しました');
+}
+
+function saveCustomCharacter(switchToCustom) {
+const u = getCurrentUser();
+if (!u) return;
+u.customChar.routeName = document.getElementById('cust-route-name').value.trim() || 'オリジナルルート';
+u.customChar.emoji = document.getElementById('cust-emoji').value.trim() || '🦊';
+u.customChar.color = document.getElementById('cust-color').value || '#10b981';
+u.customChar.stages = [
+document.getElementById('cust-s1').value.trim() || '第1形態',
+document.getElementById('cust-s2').value.trim() || '第2形態',
+document.getElementById('cust-s3').value.trim() || '第3形態',
+document.getElementById('cust-s4').value.trim() || '最終形態'
+];
+const qRaw = document.getElementById('cust-quotes').value.trim();
+u.customChar.quotes = qRaw ? qRaw.split(',').map(s => s.trim()).filter(Boolean) : ['一緒に頑張ろう！'];
+if (switchToCustom) u.route = 'custom';
+saveAllAccounts();
+playSE('buy');
+refreshAllUI();
+showToast('🎨 オリジナルキャラクターを保存しました！');
+}
+
+function renderStats() {
+const u = getCurrentUser();
+if (!u) return;
+document.getElementById('stat-total-min').textContent = `${u.totalMinutes || 0}分`;
+document.getElementById('stat-total-quests').textContent = `${u.totalQuests || 0}件`;
+document.getElementById('stat-lv').textContent = `Lv.${u.lv}`;
+
+const chart = document.getElementById('weekly-chart');
+const days = [];
+let maxVal = 30;
+for (let i = 6; i >= 0; i--) {
+const d = new Date();
+d.setDate(d.getDate() - i);
+const key = d.toISOString().slice(0, 10);
+const val = u.weeklyLog[key] || 0;
+if (val > maxVal) maxVal = val;
+days.push({ label: `${d.getMonth() + 1}/${d.getDate()}`, val });
+}
+chart.innerHTML = days.map(d => {
+const h = Math.round((d.val / maxVal) * 100);
+return `
+     <div class="bar-col">
+       <div class="bar-val">${d.val}m</div>
+       <div class="bar-fill" style="height:${h}%;"></div>
+       <div class="bar-day">${d.label}</div>
+     </div>
+   `;
+}).join('');
+}
+
+function updateReminderBanner() {
+const u = getCurrentUser();
+const banner = document.getElementById('reminder-banner');
+if (!u || !u.quests || u.quests.length === 0) {
+banner.style.display = 'none';
+return;
+}
+banner.style.display = 'flex';
+document.getElementById('reminder-text').textContent =
+`⚠️ 未達成クエストが ${u.quests.length}件 残っています！（次: ${u.quests[0].title}）`;
+}
+
+function quickStartFirstPending() {
+const u = getCurrentUser();
+if (!u || u.quests.length === 0) return;
+selectAndStartQuest(u.quests[0].id);
+}
+
+function requestBrowserNotification() {
+if (!('Notification' in window)) {
+showToast('⚠️ このブラウザはデスクトップ通知に対応していません');
+return;
+}
+Notification.requestPermission().then(perm => {
+if (perm === 'granted') {
+showToast('🔔 定期リマインド通知をONにしました！');
+new Notification('⚔️ Quest & Partner', {
+body: '未達成クエストがあると定期的にお知らせします！'
+});
+} else {
+showToast('⚠️ 通知がブロックされています');
+}
+});
+}
+
+function startReminderLoop() {
+if (reminderTimer) clearInterval(reminderTimer);
+reminderTimer = setInterval(() => {
+const u = getCurrentUser();
+if (!u || timerInterval || u.quests.length === 0) return;
+if ('Notification' in window && Notification.permission === 'granted') {
+new Notification('⚔️ Quest & Partner リマインド', {
+body: `未達成クエスト「${u.quests[0].title}」がまだ残っています！`
+});
+}
+}, 30 * 60 * 1000);
+}
+
+function switchTab(tabName, btnEl) {
+document.querySelectorAll('.tab-view').forEach(el => el.classList.remove('active'));
+document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+document.getElementById('tab-' + tabName).classList.add('active');
+if (btnEl) btnEl.classList.add('active');
+playSE('click');
+}
+
+function refreshAllUI() {
+const u = getCurrentUser();
+if (!u) return;
+const emoji = u.route === 'custom' ? (u.customChar.emoji || '🦊') : ROUTES[u.route].emoji;
+document.getElementById('hdr-avatar-mini').textContent = emoji;
+document.getElementById('hdr-username').textContent = u.name;
+document.getElementById('hdr-coins').textContent = u.coins;
+document.getElementById('my-invite-code').textContent = u.inviteCode;
+
+currentBgTheme = u.activeBg || 'ocean';
+renderPartner();
+renderQuests();
+renderHistoryChips();
+renderWardrobe();
+renderShopLists();
+renderVouchers();
+renderStats();
+updateReminderBanner();
+updateAudioButtonsUI();
+loadCustomCharForm();
+}
+
+function showToast(msg) {
+const t = document.getElementById('toast');
+t.textContent = msg;
+t.classList.add('show');
+setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function escapeHtml(str) {
+return String(str)
+.replace(/&/g, '&amp;')
+.replace(/</g, '&lt;')
+.replace(/>/g, '&gt;')
+.replace(/"/g, '&quot;')
+.replace(/'/g, '&#039;');
+}
+
+/* =========================================================
+  10. 初期化
+========================================================= */
+window.onload = function() {
+initBgCanvas();
+loadStorage();
+updateAudioButtonsUI();
+updateQuestRewardPreview();
+renderAccountList();
+};
+</script>
 </body>
+</html>
 </html>
