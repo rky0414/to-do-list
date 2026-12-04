@@ -286,9 +286,12 @@
         <option value="ikemen">✨ イケメンルート（パソコン部→銀河系アイドル）</option>
         <option value="custom">🎨 オリジナルキャラ作成ルート</option>
       </select>
+      <label style="display:flex; align-items:center; gap:8px; font-size:13px; margin-bottom:10px; cursor:pointer; background:rgba(255,255,255,0.12); padding:8px 10px; border-radius:10px;">
+        <input type="checkbox" id="new-user-notif" checked style="width:18px; height:18px; margin:0;">
+        <span>🔔 未達成クエストの定期通知をONにする</span>
+      </label>
       <button class="btn-start-main" style="width:100%;" onclick="createAccount()">冒険をはじめる！</button>
     </div>
-
     <div class="sound-toggle-row">
       <button id="title-bgm-btn" class="sound-pill active" onclick="toggleAudioSetting('bgm')">🎵 BGM: ON</button>
       <button id="title-se-btn" class="sound-pill active" onclick="toggleAudioSetting('se')">🔊 効果音: ON</button>
@@ -1181,13 +1184,14 @@ function renderTitleAccounts() {
 function createAccount() {
   const name = document.getElementById('new-user-name').value.trim() || 'チャレンジャー';
   const route = document.getElementById('new-user-route').value;
+  const wantNotif = document.getElementById('new-user-notif')?.checked;
   const user = createDefaultUser(name, route);
   accounts[user.id] = user;
   saveAllAccounts();
   document.getElementById('new-user-name').value = '';
   loginAccount(user.id);
+  if (wantNotif) requestBrowserNotification();
 }
-
 function deleteAccount(id) {
   openConfirmModal('このプレイヤーデータを削除しますか？', () => {
     delete accounts[id];
